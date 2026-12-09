@@ -1,0 +1,252 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isPathOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAllowedTrack(track) {
+      return track in [
+        'Build an AI Agent That Gets Things Done',
+        'Multimodal Innovation',
+        'Developer Productivity',
+        'Open Innovation'
+      ];
+    }
+
+    function isAllowedWorkspaceStatus(status) {
+      return status in ['draft', 'running', 'completed', 'failed', 'cancelled'];
+    }
+
+    function isAllowedRunStatus(status) {
+      return status in ['running', 'completed', 'failed', 'cancelled'];
+    }
+
+    function isValidWorkspace(data, userId, workspaceId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'schemaVersion',
+          'title',
+          'track',
+          'status',
+          'brief',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'schemaVersion',
+          'title',
+          'track',
+          'status',
+          'brief',
+          'latestRunId',
+          'latestSummary',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == workspaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.schemaVersion is int
+        && data.schemaVersion == 1
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 140
+        && data.track is string
+        && isAllowedTrack(data.track)
+        && data.status is string
+        && isAllowedWorkspaceStatus(data.status)
+        && data.brief is map
+        && data.brief.title is string
+        && data.brief.title.size() >= 3
+        && data.brief.title.size() <= 140
+        && data.brief.problemStatement is string
+        && data.brief.problemStatement.size() >= 30
+        && data.brief.problemStatement.size() <= 4000
+        && (!('latestRunId' in data) || isValidId(data.latestRunId))
+        && (!('latestSummary' in data) || (data.latestSummary is string && data.latestSummary.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRun(data, userId, workspaceId, runId) {
+      return data.keys().hasAll([
+          'id',
+          'workspaceId',
+          'ownerId',
+          'schemaVersion',
+          'status',
+          'modelUsed',
+          'searchQueriesExecuted',
+          'durationMs',
+          'stageSummaries',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'workspaceId',
+          'ownerId',
+          'schemaVersion',
+          'status',
+          'modelUsed',
+          'searchQueriesExecuted',
+          'durationMs',
+          'stageSummaries',
+          'dossier',
+          'errorMessage',
+          'createdAt',
+          'completedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == runId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.schemaVersion is int
+        && data.schemaVersion == 1
+        && data.status is string
+        && isAllowedRunStatus(data.status)
+        && data.modelUsed is string
+        && data.modelUsed.size() >= 1
+        && data.modelUsed.size() <= 100
+        && data.searchQueriesExecuted is int
+        && data.searchQueriesExecuted >= 0
+        && data.searchQueriesExecuted <= 20
+        && data.durationMs is int
+        && data.durationMs >= 0
+        && data.stageSummaries is list
+        && data.stageSummaries.size() <= 16
+        && (data.stageSummaries.size() == 0 || data.stageSummaries[0] is map)
+        && (!('dossier' in data) || data.dossier is map)
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500))
+        && data.createdAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function parentWorkspaceOwned(userId, workspaceId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    // User-scoped workspaces
+    match /users/{userId}/workspaces/{workspaceId} {
+      allow get: if isPathOwner(userId)
+        && isValidId(workspaceId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isPathOwner(userId)
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isPathOwner(userId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), userId, workspaceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isPathOwner(userId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), userId, workspaceId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update brief fields
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'track', 'brief', 'updatedAt'])
+          ||
+          // Action 2: Update run lifecycle status and latest summary
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'latestRunId', 'latestSummary', 'updatedAt'])
+        );
+
+      allow delete: if isPathOwner(userId)
+        && isValidId(workspaceId)
+        && existing().ownerId == request.auth.uid;
+
+      // User-scoped runs subcollection (protected by Master Gate on parent workspace)
+      match /runs/{runId} {
+        allow get: if isPathOwner(userId)
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && existing().ownerId == request.auth.uid
+          && parentWorkspaceOwned(userId, workspaceId);
+
+        allow list: if isPathOwner(userId)
+          && isValidId(workspaceId)
+          && existing().ownerId == request.auth.uid
+          && parentWorkspaceOwned(userId, workspaceId);
+
+        allow create: if isPathOwner(userId)
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && isValidRun(incoming(), userId, workspaceId, runId)
+          && incoming().createdAt == request.time
+          && (!('completedAt' in incoming()) || incoming().completedAt == request.time)
+          && parentWorkspaceOwned(userId, workspaceId);
+
+        // Terminal runs are immutable; only in-flight 'running' records can finalize
+        allow update: if isPathOwner(userId)
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && isValidRun(incoming(), userId, workspaceId, runId)
+          && existing().ownerId == request.auth.uid
+          && existing().status == 'running'
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && (!('completedAt' in incoming()) || incoming().completedAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'searchQueriesExecuted',
+            'durationMs',
+            'stageSummaries',
+            'dossier',
+            'errorMessage',
+            'completedAt'
+          ])
+          && parentWorkspaceOwned(userId, workspaceId);
+
+        allow delete: if isPathOwner(userId)
+          && isValidId(workspaceId)
+          && isValidId(runId)
+          && existing().ownerId == request.auth.uid
+          && parentWorkspaceOwned(userId, workspaceId);
+      }
+    }
+  }
+}

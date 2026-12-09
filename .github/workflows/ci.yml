@@ -1,0 +1,61 @@
+name: BuildPilot CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npm run typecheck
+
+      - name: ESLint & Firestore security rules lint
+        run: npm run lint
+
+      - name: Automated offline test suite (unit, graph, API integration, frontend)
+        run: npm test
+
+      - name: Production frontend build
+        run: npm run build
+
+      - name: Secret hygiene scan
+        run: |
+          if grep -rnE '(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{30,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----)' \
+            src server shared docs README.md DEPLOYMENT.md .env.example 2>/dev/null; then
+            echo "Potential private secret detected in tracked files."
+            exit 1
+          fi
+          if git ls-files | grep -E '(^\.env$|service-account.*\.json|credentials\.json)'; then
+            echo "Sensitive environment or credential file is tracked in Git."
+            exit 1
+          fi
+          echo "Secret hygiene scan passed."
+
+      - name: Tracked repository size check (< 10 MB)
+        run: |
+          TOTAL_BYTES=$(git ls-files -z | xargs -0 stat -c '%s' | awk '{s+=$1} END {print s+0}')
+          echo "Tracked repository size: ${TOTAL_BYTES} bytes"
+          if [ "$TOTAL_BYTES" -gt 10485760 ]; then
+            echo "Repository exceeds 10 MB submission limit."
+            exit 1
+          fi
+          echo "Repository size check passed (< 10 MB)."

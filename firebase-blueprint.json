@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A user-owned BuildPilot hackathon planning workspace storing the validated problem brief and latest run summary.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique workspace identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the authenticated owner."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Document schema version for forward migrations."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Short descriptive title of the hackathon project."
+        },
+        "track": {
+          "type": "string",
+          "enum": [
+            "Build an AI Agent That Gets Things Done",
+            "Multimodal Innovation",
+            "Developer Productivity",
+            "Open Innovation"
+          ],
+          "description": "Selected Hack2Skill submission track."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "running", "completed", "failed", "cancelled"],
+          "description": "Current lifecycle status of the workspace."
+        },
+        "brief": {
+          "type": "object",
+          "description": "Validated project intake brief including problem statement, constraints, and rubric criteria."
+        },
+        "latestRunId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier of the most recent completed or active run."
+        },
+        "latestSummary": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Compact executive summary from the latest blueprint run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC creation timestamp enforced by serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC last-updated timestamp enforced by serverTimestamp()."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "schemaVersion",
+        "title",
+        "track",
+        "status",
+        "brief",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Run": {
+      "title": "Run",
+      "description": "A single bounded 13-stage BuildPilot agent run and its structured engineering dossier.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique run identifier."
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent workspace identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the authenticated owner."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Document schema version."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["running", "completed", "failed", "cancelled"],
+          "description": "Lifecycle status of this run."
+        },
+        "modelUsed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Configured Gemini model identifier used for synthesis."
+        },
+        "searchQueriesExecuted": {
+          "type": "integer",
+          "description": "Total deduplicated Google Search queries executed."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Total end-to-end execution duration in milliseconds."
+        },
+        "stageSummaries": {
+          "type": "array",
+          "description": "Bounded summary of the 13 executed agent stages."
+        },
+        "dossier": {
+          "type": "object",
+          "description": "Structured engineering dossier (brief, solution, evidence ledger, architecture, execution plan, quality plan, rubric matrix, quality gate, artifact metadata)."
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Safe, secret-redacted failure message if the run failed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC run creation timestamp enforced by serverTimestamp()."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC completion timestamp enforced by serverTimestamp()."
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "ownerId",
+        "schemaVersion",
+        "status",
+        "modelUsed",
+        "searchQueriesExecuted",
+        "durationMs",
+        "stageSummaries",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "User-scoped BuildPilot workspaces owned strictly by userId."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/Run" },
+      "description": "User-scoped agent execution runs and structured engineering dossiers belonging to a parent workspace."
+    }
+  }
+}
