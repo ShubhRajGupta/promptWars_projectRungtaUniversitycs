@@ -63,13 +63,19 @@ ${architecture.systemMermaid}
 \`\`\`
 
 ## 4. Judging-Rubric Traceability Matrix
-| Criterion | Product Features | Implementation Components | Verification Evidence | Readiness |
-| :--- | :--- | :--- | :--- | :--- |
+- Scale / Framing: **${canonicalBrief.rubricScaleLabel || 'Qualitative Readiness (Unweighted)'}**
+- Source Note: ${canonicalBrief.rubricSourceNote || 'User-supplied or team quality criteria; official event weights are not assumed.'}
+
+| Criterion | Source | Product Features | Implementation Components | Verification Evidence | Readiness |
+| :--- | :--- | :--- | :--- | :--- | :--- |
 ${rubricMatrix
-  .map(
-    (r) =>
-      `| ${r.criterionName} | ${r.productFeatures.join(', ')} | ${r.implementationComponents.join(', ')} | ${r.verificationEvidence} | ${r.readinessStatus} |`
-  )
+  .map((r) => {
+    const matched = canonicalBrief.rubricCriteria.find(
+      (c) => c.id === r.criterionId || c.name === r.criterionName
+    );
+    const sourceLabel = matched?.sourceType || 'team_quality_target';
+    return `| ${r.criterionName} | ${sourceLabel} | ${r.productFeatures.join(', ')} | ${r.implementationComponents.join(', ')} | ${r.verificationEvidence} | ${r.readinessStatus} |`;
+  })
   .join('\n')}
 
 ## 5. BuildPilot Readiness Check (Not Official Judging Score)
@@ -84,7 +90,16 @@ ${solutionSpec.productConcept}
 
 ## Why an Agent Workflow (Not a Generic Chatbot)
 ${solutionSpec.whyAgentNotChatbot}
-
+${
+  solutionSpec.solutionOptions && solutionSpec.solutionOptions.length > 0
+    ? `\n## Solution Alternatives & Trade-Off Comparison\n${solutionSpec.solutionOptions
+        .map(
+          (opt) =>
+            `### ${opt.name}${opt.recommended ? ' *(Recommended Draft)*' : ''}\n${opt.summary}\n- Feasibility: **${opt.feasibility}** · User Impact: **${opt.userImpact}** · Complexity: **${opt.complexity}**\n- Security Posture: ${opt.securityPosture}\n- Demoability: ${opt.demoability}\n- Trade-offs: ${opt.tradeoffs.join('; ')}`
+        )
+        .join('\n\n')}\n`
+    : ''
+}
 ## User Journey
 ${solutionSpec.userJourney
   .map((s) => `${s.step}. **${s.actor}**: ${s.action} -> *Outcome*: ${s.outcome}`)
@@ -159,7 +174,16 @@ ${architecture.persistenceModel}
 
 ## Deployment Topology
 ${architecture.deploymentTopology}
-`;
+${
+  architecture.adrs && architecture.adrs.length > 0
+    ? `\n## Architecture Decision Records (ADRs)\n${architecture.adrs
+        .map(
+          (adr) =>
+            `### ${adr.id}: ${adr.title}\n- **Context**: ${adr.context}\n- **Decision**: ${adr.decision}\n- **Alternatives Considered**: ${adr.alternativesConsidered.join(', ')}\n- **Trade-offs**: ${adr.tradeoffs}\n- **Evidence IDs**: ${adr.evidenceIds.length > 0 ? adr.evidenceIds.join(', ') : 'Engineering assumption'}`
+        )
+        .join('\n\n')}\n`
+    : ''
+}`;
 
   const executionPlanMd = `# Execution Plan — ${canonicalBrief.title}
 

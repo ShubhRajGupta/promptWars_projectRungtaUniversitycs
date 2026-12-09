@@ -55,10 +55,16 @@ function wrapUntrustedBrief(brief: ProjectBrief): string {
       brief.deploymentConstraints || 'Single-container HTTPS web deployment',
       400
     ),
+    rubricScaleLabel: sanitizeUntrustedText(
+      brief.rubricScaleLabel || 'Qualitative Readiness (Unweighted)',
+      80
+    ),
+    rubricSourceNote: sanitizeUntrustedText(brief.rubricSourceNote || '', 240),
     rubricCriteria: brief.rubricCriteria.map((c) => ({
       id: c.id,
       name: sanitizeUntrustedText(c.name, 100),
       weight: sanitizeUntrustedText(c.weight, 40),
+      sourceType: c.sourceType || 'team_quality_target',
       description: sanitizeUntrustedText(c.description, 400),
     })),
   };
@@ -466,6 +472,7 @@ export class GeminiAgentProvider implements AgentProvider {
   ): Promise<SynthesizedSolutionResult> {
     const prompt = [
       'Synthesize a crisp Problem Brief and Solution Specification grounded in the verified evidence ledger.',
+      'Provide 2–3 distinct solutionOptions comparing realistic approaches (feasibility, userImpact, complexity, securityPosture, demoability, tradeoffs) and mark exactly one recommended.',
       'Reference exact evidence IDs from the evidence list inside coreFeatures.evidenceIds where applicable.',
       'Explicitly state assumptions where evidence is partial, and clearly define realistic Out-of-Scope items for the time budget.',
       wrapUntrustedBrief(brief),
@@ -500,6 +507,36 @@ export class GeminiAgentProvider implements AgentProvider {
           properties: {
             productConcept: { type: Type.STRING },
             whyAgentNotChatbot: { type: Type.STRING },
+            solutionOptions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  name: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  feasibility: { type: Type.STRING, enum: ['High', 'Medium', 'Low'] },
+                  userImpact: { type: Type.STRING, enum: ['High', 'Medium', 'Low'] },
+                  complexity: { type: Type.STRING, enum: ['Low', 'Medium', 'High'] },
+                  securityPosture: { type: Type.STRING },
+                  demoability: { type: Type.STRING },
+                  recommended: { type: Type.BOOLEAN },
+                  tradeoffs: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: [
+                  'id',
+                  'name',
+                  'summary',
+                  'feasibility',
+                  'userImpact',
+                  'complexity',
+                  'securityPosture',
+                  'demoability',
+                  'recommended',
+                  'tradeoffs',
+                ],
+              },
+            },
             userJourney: {
               type: Type.ARRAY,
               items: {
@@ -531,6 +568,7 @@ export class GeminiAgentProvider implements AgentProvider {
           required: [
             'productConcept',
             'whyAgentNotChatbot',
+            'solutionOptions',
             'userJourney',
             'coreFeatures',
             'outOfScope',
@@ -565,6 +603,7 @@ export class GeminiAgentProvider implements AgentProvider {
   ): Promise<z.infer<typeof SystemArchitectureSchema>> {
     const prompt = [
       'Design a practical, single-service modular monolith architecture suited for the team size and hackathon deadline.',
+      'Include 2–4 concise Architecture Decision Records (adrs) explaining key technology choices, alternatives considered, tradeoffs, and supporting evidenceIds.',
       'Produce valid Mermaid flowchart syntax (without markdown code fences) for systemMermaid and workflowMermaid using simple alphanumeric node IDs like A[Label] --> B[Label].',
       wrapUntrustedBrief(brief),
       `Decomposition:\n${JSON.stringify(decomposition, null, 2)}`,
@@ -592,6 +631,30 @@ export class GeminiAgentProvider implements AgentProvider {
             required: ['name', 'layer', 'responsibility', 'technology'],
           },
         },
+        adrs: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              id: { type: Type.STRING },
+              title: { type: Type.STRING },
+              context: { type: Type.STRING },
+              decision: { type: Type.STRING },
+              alternativesConsidered: { type: Type.ARRAY, items: { type: Type.STRING } },
+              tradeoffs: { type: Type.STRING },
+              evidenceIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: [
+              'id',
+              'title',
+              'context',
+              'decision',
+              'alternativesConsidered',
+              'tradeoffs',
+              'evidenceIds',
+            ],
+          },
+        },
         dataFlow: { type: Type.ARRAY, items: { type: Type.STRING } },
         apiContracts: {
           type: Type.ARRAY,
@@ -615,6 +678,7 @@ export class GeminiAgentProvider implements AgentProvider {
       required: [
         'overview',
         'components',
+        'adrs',
         'dataFlow',
         'apiContracts',
         'persistenceModel',

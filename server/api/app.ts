@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
 import {
   CreateWorkspaceRequestSchema,
   ExportPackRequestSchema,
@@ -8,13 +9,15 @@ import {
   StartRunRequestSchema,
   UpdateWorkspaceRequestSchema,
   type StreamEvent,
+  type WorkspaceRecord,
 } from '../../shared/schemas.js';
+import { inspectSubmissionHygiene } from '../../shared/hygieneChecker.js';
 import {
   DEMO_DOSSIER,
   DEMO_STAGE_SUMMARIES,
   DEMO_WORKSPACE,
 } from '../../shared/demoFixture.js';
-import type { AppConfig } from '../core/config.js';
+import { validateProviderReady, type AppConfig } from '../core/config.js';
 import { logStructured } from '../core/logging.js';
 import {
   createRateLimiter,
@@ -26,6 +29,17 @@ import type { AgentProvider } from '../providers/types.js';
 import { runBuildPilotWorkflow } from '../agent/orchestrator.js';
 import { buildSubmissionZipBuffer } from '../services/artifactService.js';
 import type { WorkspaceRepository } from '../repositories/workspaceRepository.js';
+
+const HygieneCheckRequestSchema = z.object({
+  readmeText: z.string().max(60_000),
+  hasEnvExample: z.boolean().default(true),
+  hasOfflineTests: z.boolean().default(true),
+  singleBranchConfirmed: z.boolean().default(true),
+  underTenMbConfirmed: z.boolean().default(true),
+});
+
+const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
+const IDEMPOTENCY_KEY_REGEX = /^[a-zA-Z0-9._:-]{1,128}$/;
 
 export interface ApiAppDependencies {
   config: AppConfig;
@@ -72,6 +86,7 @@ export function createApiApp(deps: ApiAppDependencies): express.Express {
     maxRequests: config.rateLimitPerMin,
     windowMs: 60_000,
   });
+  const idempotencyCache = new Map<string, { expiresAt: number; workspace: WorkspaceRecord }>();
 
   const secretsToRedact = config.geminiApiKey ? [config.geminiApiKey] : [];
 
@@ -90,7 +105,7 @@ export function createApiApp(deps: ApiAppDependencies): express.Express {
     if (origin && config.appEnv === 'development' && config.allowedOrigins.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     }
     if (req.method === 'OPTIONS') {
@@ -167,13 +182,63 @@ export function createApiApp(deps: ApiAppDependencies): express.Express {
     next();
   };
 
-  // 1. Lightweight health endpoint (leaks zero secrets or internal config)
-  app.get('/api/v1/health', (_req, res) => {
+  // 1. Lightweight liveness, readiness, and capability endpoints (zero secret leakage)
+  const handleHealth = (_req: Request, res: Response) => {
     res.status(200).json({
       status: 'ok',
       service: 'buildpilot',
       timestamp: new Date().toISOString(),
     });
+  };
+  app.get('/healthz', handleHealth);
+  app.get('/api/v1/health', handleHealth);
+
+  app.get('/readyz', (_req, res) => {
+    const providerStatus = validateProviderReady(config);
+    res.status(200).json({
+      status: 'ready',
+      service: 'buildpilot',
+      schemaVersion: SCHEMA_VERSION,
+      liveProviderReady: provider.isDemoOrFake || providerStatus.ok,
+      demoModeAvailable: true,
+      submissionFreeze: config.submissionFreeze,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get('/api/v1/features', (_req, res) => {
+    res.status(200).json({
+      submissionFreeze: config.submissionFreeze,
+      features: config.features,
+      schemaVersion: SCHEMA_VERSION,
+    });
+  });
+
+  app.post('/api/v1/hygiene-check', (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    if (!config.features.enableRepoHygieneChecker) {
+      sendError(
+        res,
+        403,
+        'FEATURE_DISABLED',
+        'Repository hygiene checker is disabled by runtime configuration or SUBMISSION_FREEZE.',
+        authReq.requestId
+      );
+      return;
+    }
+    const parsed = HygieneCheckRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message || 'Invalid hygiene check payload.',
+        authReq.requestId
+      );
+      return;
+    }
+    const report = inspectSubmissionHygiene(parsed.data);
+    res.status(200).json({ report });
   });
 
   // 2. Clearly-labeled fixture Demo Workspace endpoint (no credentials required)
@@ -208,7 +273,32 @@ export function createApiApp(deps: ApiAppDependencies): express.Express {
       );
       return;
     }
+
+    const rawIdemKey = req.headers['idempotency-key'];
+    const idemKey =
+      typeof rawIdemKey === 'string' && IDEMPOTENCY_KEY_REGEX.test(rawIdemKey.trim())
+        ? `${authReq.identity!.uid}::${rawIdemKey.trim()}`
+        : null;
+
+    if (idemKey) {
+      const cached = idempotencyCache.get(idemKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.setHeader('Idempotency-Replayed', 'true');
+        res.status(200).json({ workspace: cached.workspace, replayed: true });
+        return;
+      }
+    }
+
     const workspace = await repository.create(authReq.identity!.uid, parsed.data.brief);
+    if (idemKey) {
+      if (idempotencyCache.size > 500) {
+        const now = Date.now();
+        for (const [k, v] of idempotencyCache.entries()) {
+          if (v.expiresAt <= now) idempotencyCache.delete(k);
+        }
+      }
+      idempotencyCache.set(idemKey, { expiresAt: Date.now() + IDEMPOTENCY_TTL_MS, workspace });
+    }
     res.status(201).json({ workspace });
   });
 

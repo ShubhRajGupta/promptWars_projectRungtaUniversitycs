@@ -1,9 +1,14 @@
 # BuildPilot — From Problem Statement to Evidence-Backed Execution Plan
 
-BuildPilot is an AI engineering-planning agent that converts a hackathon problem statement, judging rubric, time limit, and team constraints into a research-backed engineering dossier, system architecture, execution plan, deterministic quality gate, and downloadable 7-file submission pack.
+> **Repository Description:** BuildPilot: AI engineering-planning agent turning problem statements and rubrics into cited architectures, ADRs, execution plans, and submission-ready ZIP packs.
+
+BuildPilot is an AI engineering-planning agent that converts a hackathon problem statement, judging rubric, time limit, and team constraints into a research-backed engineering dossier, compared solution alternatives, Architecture Decision Records (ADRs), execution plan, deterministic quality gate, and downloadable 7-file submission pack.
 
 - **Selected Hack2Skill Track**: **Build an AI Agent That Gets Things Done**
-- **License**: Apache License 2.0 (preserved verbatim in `LICENSE`)
+- **Live Preview App (AI Studio Cloud Run)**: https://ais-pre-rbwi6n722butwloqhgquqv-948019497900.asia-southeast1.run.app
+- **Permanent Free Hosting**: Ready-to-deploy [`render.yaml`](./render.yaml) (Render Free Tier, no credit card) + [`DEPLOYMENT.md`](./DEPLOYMENT.md)
+- **GitHub Wiki & Repo Metadata**: [`wiki/Home.md`](./wiki/Home.md) · [`docs/GITHUB_REPO_METADATA.md`](./docs/GITHUB_REPO_METADATA.md)
+- **License**: Apache License 2.0 (preserved verbatim in [`LICENSE`](./LICENSE))
 
 ---
 
@@ -33,12 +38,12 @@ BuildPilot does not offer an open-ended chat box. Instead, it executes an **expl
 ## 3. Core Outputs Produced Every Run
 
 1. **Problem Brief** — problem summary, target users, context, hard constraints, explicit assumptions, and measurable outcomes.
-2. **Solution Specification** — product concept, why it is an agent, step-by-step user journey, MVP core features, out-of-scope items, and differentiators.
+2. **Solution Specification & Alternatives** — product concept, why it is an agent, 2–3 compared solution options with human-in-the-loop approval toggle, step-by-step user journey, MVP core features, out-of-scope items, and differentiators.
 3. **Evidence Ledger** — source title, canonical HTTPS URL, domain, source classification, original-wording finding, retrieval date, and linked architectural decision.
-4. **System Architecture** — component responsibility matrix, data flow, versioned API contracts, persistence model, security boundaries, deployment topology, and interactive **Mermaid** diagrams.
-5. **Execution Plan** — critical path, time-boxed milestones, prioritized tasks (`P0`/`P1`/`P2`), complexity bands (`S`/`M`/`L`), dependencies, and acceptance criteria.
-6. **Quality Plan** — offline unit/integration test strategy, security controls, WCAG 2.2 AA acceptance criteria, operational checks, and failure-mode recovery.
-7. **Judging-Rubric Traceability Matrix** — every supplied judging criterion (defaulting to all 6 Hack2Skill parameters) mapped to product features, implementation modules, verification evidence, and readiness status.
+4. **System Architecture & ADRs** — component responsibility matrix, data flow, versioned API contracts, persistence model, security boundaries, Architecture Decision Records with human approval controls, and interactive **Mermaid** diagrams.
+5. **Execution Plan** — critical path, time-boxed milestones, prioritized tasks (`P0`/`P1`/`P2`), complexity bands (`S`/`M`/`L`), dependencies, traceability status progression, acceptance criteria, and one-click **CSV Export**.
+6. **Quality Plan & Offline Submission Hygiene** — offline unit/integration test strategy, security controls, WCAG 2.2 AA acceptance criteria, operational checks, failure-mode recovery, deterministic Readiness Check (`Not Official Judging Score`), and an offline static README/secret-leak pre-flight checker.
+7. **Judging-Rubric Traceability Matrix** — configurable scale and provenance (`official_event_doc`, `user_provided`, or `team_quality_target`) with paste-to-import support mapped to product features, modules, and verification evidence.
 8. **Submission Pack ZIP** — one-click downloadable ZIP containing all 7 Markdown files plus individual clipboard copy controls.
 
 ---
@@ -123,25 +128,34 @@ flowchart LR
 │   ├── providers/                 # geminiProvider.ts & offline fakeProvider.ts
 │   ├── repositories/              # Owner-scoped workspace repository
 │   └── services/                  # 7-file Markdown compiler & JSZip exporter
-├── shared/                        # Zod schemas & clearly-labeled Demo fixture
+├── shared/                        # Zod schemas, Demo fixture & offline hygiene checker
 ├── src/                           # React 19 Studio UI, Mermaid renderer, Firestore store
-├── tests/                         # Offline unit, API integration & frontend tests
-├── docs/IMPLEMENTATION_DECISIONS.md
+├── tests/                         # Offline unit, API integration, docs consistency & UI tests
+├── docs/                          # Evaluator docs (Architecture, ADRs, API, Cost, Runbook, Repo Metadata)
+├── wiki/                          # Ready-to-publish GitHub Wiki pages & _Sidebar.md
 ├── firestore.rules                # Eight-Pillar Firestore security rules
 ├── firebase-blueprint.json        # Synchronized Firestore data blueprint
-├── Dockerfile                     # Multi-stage non-root Cloud Run container
-├── DEPLOYMENT.md                  # Cloud Run & Secret Manager deployment guide
+├── Dockerfile                     # Multi-stage non-root Cloud Run / Render container
+├── render.yaml                    # 1-click free permanent hosting on Render (no credit card)
+├── DEPLOYMENT.md                  # Render Free Tier, AI Studio & Cloud Run deployment guide
+├── SECURITY.md                    # Security policy & vulnerability disclosure
+├── CONTRIBUTING.md                # Contribution & single-branch hygiene rules
 ├── SUBMISSION_CHECKLIST.md        # Hack2Skill compliance verification checklist
-└── .github/workflows/ci.yml       # Automated CI checks & 10 MB size gate
+└── .github/workflows/             # CI tests, security hygiene & 10 MB size gate
 ```
+
+### Documentation & GitHub Wiki Index
+
+- **GitHub Wiki**: [`wiki/Home.md`](./wiki/Home.md) · [`wiki/Architecture-and-Agent-Workflow.md`](./wiki/Architecture-and-Agent-Workflow.md) · [`wiki/Evaluator-Alignment-and-Rubric-Traceability.md`](./wiki/Evaluator-Alignment-and-Rubric-Traceability.md) · [`wiki/Security-and-Privacy.md`](./wiki/Security-and-Privacy.md) · [`wiki/Deployment-and-Free-Hosting.md`](./wiki/Deployment-and-Free-Hosting.md) · [`wiki/Demo-Walkthrough.md`](./wiki/Demo-Walkthrough.md)
+- **Engineering Docs**: [`docs/BASELINE_AUDIT.md`](./docs/BASELINE_AUDIT.md) · [`docs/STATUS.md`](./docs/STATUS.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) · [`docs/REQUIREMENTS_TRACEABILITY.md`](./docs/REQUIREMENTS_TRACEABILITY.md) · [`docs/TECHNICAL_DECISIONS.md`](./docs/TECHNICAL_DECISIONS.md) · [`docs/COST_AND_QUOTA_MODEL.md`](./docs/COST_AND_QUOTA_MODEL.md) · [`docs/OPERATIONS_RUNBOOK.md`](./docs/OPERATIONS_RUNBOOK.md) · [`docs/KNOWN_LIMITATIONS.md`](./docs/KNOWN_LIMITATIONS.md) · [`docs/IMPLEMENTATION_DECISIONS.md`](./docs/IMPLEMENTATION_DECISIONS.md) · [`docs/GITHUB_REPO_METADATA.md`](./docs/GITHUB_REPO_METADATA.md)
 
 ---
 
-## 8. Local Setup & Configuration
+## 8. Local Setup, Environment Variables & Deployment
 
 ```bash
 # 1. Install dependencies
-npm ci
+npm install
 
 # 2. Configure environment variables (never commit .env)
 cp .env.example .env
@@ -152,13 +166,37 @@ cp .env.example .env
 npm run dev
 ```
 
-### Firebase & Authentication Setup
-- Public Firebase Web configuration is loaded from `firebase-applet-config.json` (and optional `VITE_FIREBASE_*` overrides).
-- Firestore Security Rules live in `firestore.rules` and enforce `email_verified == true`, strict `ownerId == request.auth.uid`, parent workspace checks on runs, immutable `createdAt`, and server timestamps.
-- Server-side ID token verification uses `FIREBASE_PROJECT_ID` (or `firebase-applet-config.json` `projectId`) with `firebase-admin/auth`—requiring zero service-account JSON key files.
+### Environment Variables (`.env.example`)
 
-### Cloud Run Deployment
-See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the reproducible Cloud Build / Artifact Registry / Secret Manager / Cloud Run deployment workflow and honest deployment status.
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | *(blank)* | Server-only Gemini Developer API key (never exposed to browser). |
+| `GEMINI_MODEL` | `gemini-4-hydrogen` | Active Gemini model alias (retired models automatically guard-fallback). |
+| `BUILDPILOT_MAX_INITIAL_SEARCHES` | `3` | Hard ceiling for pass-1 deduplicated search queries (`1–5`). |
+| `BUILDPILOT_MAX_FOLLOWUP_SEARCHES` | `2` | Hard ceiling for reflection follow-up queries (`0–3`). |
+| `BUILDPILOT_MAX_RESEARCH_PASSES` | `2` | Maximum total passes (`1–2`, i.e., at most 1 follow-up loop). |
+| `BUILDPILOT_MAX_CONCURRENCY` | `3` | Bounded parallel search worker pool size (`1–4`). |
+| `BUILDPILOT_REQUEST_TIMEOUT_MS` | `45000` | Upstream Gemini call timeout in milliseconds. |
+| `BUILDPILOT_RATE_LIMIT_PER_MIN` | `6` | Sliding-window per-user run limit per minute. |
+| `SUBMISSION_FREEZE` | `false` | When `true`, locks down experimental endpoints (`POST /api/v1/hygiene-check`). |
+| `BUILDPILOT_FEATURE_EVALUATION_WORKSPACE` | `true` | Enables rubric provenance and traceability workspace features. |
+| `BUILDPILOT_FEATURE_REPO_HYGIENE_CHECKER` | `true` | Enables static offline hygiene checker endpoint (overridden by `SUBMISSION_FREEZE`). |
+| `BUILDPILOT_FEATURE_ADR_STUDIO` | `true` | Enables Architecture Decision Record approval workflow. |
+| `APP_ENV` / `PORT` / `AUTH_REQUIRED` | `development` / `3000` / `false` | Runtime environment, HTTP listener port, and strict stream auth toggle. |
+| `FIREBASE_PROJECT_ID` / `GOOGLE_CLOUD_PROJECT` / `GOOGLE_CLOUD_REGION` | *(optional)* | Project ID for server-side Firebase ID token verification and Cloud Run target region. |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:8080` | Local development CORS allowlist (production serves same-origin). |
+| `VITE_FIREBASE_API_KEY` / `VITE_FIREBASE_AUTH_DOMAIN` / `VITE_FIREBASE_PROJECT_ID` / `VITE_FIREBASE_APP_ID` / `VITE_FIREBASE_DATABASE_ID` | *(optional)* | Optional public Firebase Web SDK overrides when not using `firebase-applet-config.json`. |
+
+### Health & Readiness Endpoints
+
+- `GET /healthz` and `GET /api/v1/health` — liveness probe (zero secret leakage).
+- `GET /readyz` — readiness probe reporting `schemaVersion`, `liveProviderReady`, `demoModeAvailable`, and `submissionFreeze`.
+- `GET /api/v1/features` — runtime feature flags.
+
+### Firebase, Render Free Tier & Cloud Run Deployment
+- Public Firebase Web configuration is loaded from `firebase-applet-config.json` (and optional `VITE_FIREBASE_*` overrides).
+- Firestore Security Rules live in [`firestore.rules`](./firestore.rules) and enforce `email_verified == true`, strict `ownerId == request.auth.uid`, immutable terminal runs, and separate `brief.humanApprovals` persistence.
+- See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for permanent free hosting via [`render.yaml`](./render.yaml) (no credit card required) and Google Cloud Run + Secret Manager deployment commands.
 
 ---
 

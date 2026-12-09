@@ -12,6 +12,12 @@ export const DEPRECATED_MODELS = new Set([
   'gemini-2.0-flash-thinking',
 ]);
 
+export interface FeatureFlags {
+  enableEvaluationWorkspace: boolean;
+  enableRepoHygieneChecker: boolean;
+  enableAdrStudio: boolean;
+}
+
 export interface AppConfig {
   appEnv: 'development' | 'production' | 'test';
   port: number;
@@ -24,8 +30,15 @@ export interface AppConfig {
   requestTimeoutMs: number;
   rateLimitPerMin: number;
   authRequired: boolean;
+  submissionFreeze: boolean;
+  features: FeatureFlags;
   firebaseProjectId: string;
   allowedOrigins: string[];
+}
+
+function parseBool(raw: string | undefined, fallback: boolean): boolean {
+  if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+  return raw.trim().toLowerCase() === 'true';
 }
 
 function parseBoundedInt(
@@ -77,10 +90,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     (env.FIREBASE_PROJECT_ID || env.GOOGLE_CLOUD_PROJECT || '').trim() ||
     readFirebaseProjectIdFromAppletConfig();
 
-  const authRequired =
-    typeof env.AUTH_REQUIRED === 'string'
-      ? env.AUTH_REQUIRED.toLowerCase() === 'true'
-      : false;
+  const authRequired = parseBool(env.AUTH_REQUIRED, false);
+  const submissionFreeze = parseBool(env.SUBMISSION_FREEZE, false);
+
+  const features: FeatureFlags = {
+    enableEvaluationWorkspace: parseBool(env.BUILDPILOT_FEATURE_EVALUATION_WORKSPACE, true),
+    enableRepoHygieneChecker: submissionFreeze
+      ? false
+      : parseBool(env.BUILDPILOT_FEATURE_REPO_HYGIENE_CHECKER, true),
+    enableAdrStudio: parseBool(env.BUILDPILOT_FEATURE_ADR_STUDIO, true),
+  };
 
   const allowedOrigins = (env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:8080')
     .split(',')
@@ -99,6 +118,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     requestTimeoutMs: parseBoundedInt(env.BUILDPILOT_REQUEST_TIMEOUT_MS, 45_000, 5_000, 120_000),
     rateLimitPerMin: parseBoundedInt(env.BUILDPILOT_RATE_LIMIT_PER_MIN, 6, 1, 60),
     authRequired,
+    submissionFreeze,
+    features,
     firebaseProjectId,
     allowedOrigins,
   };

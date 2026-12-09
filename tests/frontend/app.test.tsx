@@ -122,4 +122,38 @@ describe('BuildPilot frontend accessibility and interaction tests', () => {
       screen.getByText(/BuildPilot Readiness Check \(Not Official Judging Score\)/i)
     ).toBeInTheDocument();
   });
+
+  it('supports human approval of solution alternatives, ADRs, and offline hygiene inspection', async () => {
+    const user = userEvent.setup();
+    const onUpdateApprovals = vi.fn();
+
+    render(
+      <DossierView
+        dossier={DEMO_DOSSIER}
+        stageSummaries={DEMO_STAGE_SUMMARIES}
+        onUpdateApprovals={onUpdateApprovals}
+      />
+    );
+
+    // Approve a solution alternative
+    await user.click(screen.getByRole('tab', { name: /Solution Spec/i }));
+    const approveOptionBtns = screen.getAllByRole('button', { name: /Approve Approach/i });
+    expect(approveOptionBtns.length).toBeGreaterThan(0);
+    await user.click(approveOptionBtns[0]);
+    expect(onUpdateApprovals).toHaveBeenCalled();
+
+    // Approve an ADR
+    await user.click(screen.getByRole('tab', { name: /Architecture/i }));
+    const approveAdrBtns = screen.getAllByRole('button', { name: /Approve ADR/i });
+    expect(approveAdrBtns.length).toBeGreaterThan(0);
+    await user.click(approveAdrBtns[0]);
+    expect(onUpdateApprovals).toHaveBeenCalledTimes(2);
+
+    // Run offline Submission Hygiene Check
+    await user.click(screen.getByRole('tab', { name: /Quality Gate & Rubric/i }));
+    await user.click(screen.getByRole('button', { name: /Run Hygiene Check/i }));
+    expect(
+      screen.getByText(/Internal Readiness Estimate \(Not an Official Judging Score\)/i)
+    ).toBeInTheDocument();
+  });
 });

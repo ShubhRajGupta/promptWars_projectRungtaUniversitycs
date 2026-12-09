@@ -277,6 +277,38 @@ export class FakeAgentProvider implements AgentProvider {
         productConcept: `${brief.title} delivers a structured, evidence-backed planning workflow tailored for ${brief.domain || 'engineering teams'}.`,
         whyAgentNotChatbot:
           'Executes a deterministic 13-stage state graph with bounded search fan-out, URL normalization, conditional reflection, and programmatic quality gating.',
+        solutionOptions: [
+          {
+            id: 'opt-monolith-agent',
+            name: 'Modular TypeScript Agent Monolith (Recommended)',
+            summary: 'Single-container React + Express service with bounded 13-stage orchestration and Firestore persistence.',
+            feasibility: 'High',
+            userImpact: 'High',
+            complexity: 'Medium',
+            securityPosture: 'Strong — server-only Gemini key, Firebase ID token verification, Eight-Pillar Firestore rules.',
+            demoability: 'High — instant Demo Mode plus live SSE timeline and ZIP export.',
+            recommended: true,
+            tradeoffs: [
+              'Avoids multi-service orchestration overhead within hackathon hours.',
+              'Vertical scaling sufficient for judging traffic; horizontal worker split deferred.',
+            ],
+          },
+          {
+            id: 'opt-microservices',
+            name: 'Distributed Microservices & Message Queue',
+            summary: 'Separate gateway, research worker, synthesis worker, and document exporter communicating over Pub/Sub.',
+            feasibility: 'Low',
+            userImpact: 'Medium',
+            complexity: 'High',
+            securityPosture: 'Requires cross-service IAM bindings and dead-letter queue hardening.',
+            demoability: 'Medium — higher cold-start and operational debugging risk.',
+            recommended: false,
+            tradeoffs: [
+              'Stronger horizontal isolation at enterprise scale.',
+              'Disproportionate setup cost for a 48-hour sprint.',
+            ],
+          },
+        ],
         userJourney: [
           {
             step: 1,
@@ -357,6 +389,26 @@ export class FakeAgentProvider implements AgentProvider {
           layer: 'Data',
           responsibility: 'Owner-scoped persistence for workspaces and run dossiers.',
           technology: 'Firestore + Eight-Pillar Security Rules',
+        },
+      ],
+      adrs: [
+        {
+          id: 'ADR-01',
+          title: 'Single-Container Modular Monolith over Microservices',
+          context: `Delivery window is ${brief.timeBudgetHours}h with ${brief.teamSize} engineer(s).`,
+          decision: 'Serve React SPA and Express API from one non-root container with clear internal module boundaries.',
+          alternativesConsidered: ['Separate frontend/backend containers', 'Event-driven microservices'],
+          tradeoffs: 'Eliminates CORS/deployment friction while preserving strict module boundaries for future extraction.',
+          evidenceIds: _evidence.slice(0, 1).map((e) => e.id),
+        },
+        {
+          id: 'ADR-02',
+          title: 'Deterministic Quality Gate + Immutable Run Snapshots',
+          context: 'AI outputs must remain auditable and clearly separated from human-approved decisions.',
+          decision: 'Keep completed run records immutable and evaluate readiness programmatically without fabricating judging scores.',
+          alternativesConsidered: ['LLM-only self-scoring', 'Mutable run overwrites'],
+          tradeoffs: 'Guarantees truthful readiness checks and audit trails at the cost of explicit human approval actions.',
+          evidenceIds: _evidence.slice(0, 2).map((e) => e.id),
         },
       ],
       dataFlow: [

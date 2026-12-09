@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   type BlueprintDossier,
+  type HumanApprovals,
   type ProjectBrief,
   type StageSummary,
   type WorkspaceRecord,
@@ -736,6 +737,23 @@ export function App() {
             <DossierView
               dossier={activeDossier}
               stageSummaries={activeStages}
+              humanApprovals={activeWorkspace?.brief.humanApprovals}
+              onUpdateApprovals={(nextApprovals: HumanApprovals) => {
+                if (!activeWorkspace) return;
+                const updatedBrief: ProjectBrief = {
+                  ...activeWorkspace.brief,
+                  humanApprovals: nextApprovals,
+                };
+                const updatedWorkspace: WorkspaceRecord = {
+                  ...activeWorkspace,
+                  brief: updatedBrief,
+                  updatedAt: new Date().toISOString(),
+                };
+                setActiveWorkspace(updatedWorkspace);
+                if (user && !activeWorkspace.isDemo) {
+                  void updateUserWorkspaceBrief(user.uid, activeWorkspace.id, updatedBrief);
+                }
+              }}
               onEditBrief={handleEditCurrentBrief}
               onRerun={() => {
                 if (activeWorkspace && !activeWorkspace.isDemo) {

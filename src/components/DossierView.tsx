@@ -13,16 +13,22 @@ import {
 } from 'lucide-react';
 import {
   SOURCE_TYPES,
+  TRACEABILITY_STATUSES,
   type BlueprintDossier,
+  type HumanApprovals,
   type SourceType,
   type StageSummary,
+  type TraceabilityStatus,
 } from '../../shared/schemas';
+import { inspectSubmissionHygiene, type SubmissionHygieneReport } from '../../shared/hygieneChecker';
 import { downloadSubmissionZip } from '../lib/apiClient';
 import { MermaidDiagram } from './MermaidDiagram';
 
 interface DossierViewProps {
   dossier: BlueprintDossier;
   stageSummaries?: StageSummary[];
+  humanApprovals?: HumanApprovals;
+  onUpdateApprovals?: (next: HumanApprovals) => void;
   onEditBrief?: () => void;
   onRerun?: () => void;
   onStartOwnWorkspace?: () => void;
@@ -40,6 +46,15 @@ const DOSSIER_TABS = [
 
 type DossierTabId = (typeof DOSSIER_TABS)[number]['id'];
 
+const STATUS_LABELS: Record<TraceabilityStatus, string> = {
+  not_started: 'Not Started',
+  planned: 'Planned',
+  in_progress: 'In Progress',
+  implemented: 'Implemented',
+  verified: 'Verified',
+  evidence_attached: 'Evidence Attached',
+};
+
 function isSafeExternalUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -49,9 +64,16 @@ function isSafeExternalUrl(url: string): boolean {
   }
 }
 
+function escapeCsvCell(value: string): string {
+  const safe = value.replace(/"/g, '""');
+  return `"${safe}"`;
+}
+
 export const DossierView: React.FC<DossierViewProps> = ({
   dossier,
   stageSummaries = [],
+  humanApprovals,
+  onUpdateApprovals,
   onEditBrief,
   onRerun,
   onStartOwnWorkspace,
@@ -66,6 +88,72 @@ export const DossierView: React.FC<DossierViewProps> = ({
   const [copiedFile, setCopiedFile] = useState<string | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [zipFeedback, setZipFeedback] = useState<string | null>(null);
+
+  const [localApprovals, setLocalApprovals] = useState<HumanApprovals>(
+    humanApprovals ?? {
+      approvedAdrIds: [],
+      taskStatuses: {},
+      criterionStatuses: {},
+      reviewerNote: '',
+    }
+  );
+  const approvals = humanApprovals ?? localApprovals;
+
+  const commitApprovals = (updater: (prev: HumanApprovals) => HumanApprovals) => {
+    const next: HumanApprovals = {
+      ...updater(approvals),
+      updatedAt: new Date().toISOString(),
+    };
+    setLocalApprovals(next);
+    onUpdateApprovals?.(next);
+  };
+
+  // Offline deterministic Submission Hygiene Checker state
+  const [hygieneReadme, setHygieneReadme] = useState(
+    dossier.artifacts.find((a) => a.filename === 'README.md')?.content || ''
+  );
+  const [hygieneEnvOk, setHygieneEnvOk] = useState(true);
+  const [hygieneTestsOk, setHygieneTestsOk] = useState(true);
+  const [hygieneBranchOk, setHygieneBranchOk] = useState(true);
+  const [hygieneSizeOk, setHygieneSizeOk] = useState(true);
+  const [hygieneReport, setHygieneReport] = useState<SubmissionHygieneReport | null>(null);
+
+  const handleRunHygieneCheck = () => {
+    setHygieneReport(
+      inspectSubmissionHygiene({
+        readmeText: hygieneReadme,
+        hasEnvExample: hygieneEnvOk,
+        hasOfflineTests: hygieneTestsOk,
+        singleBranchConfirmed: hygieneBranchOk,
+        underTenMbConfirmed: hygieneSizeOk,
+      })
+    );
+  };
+
+  const handleExportBacklogCsv = () => {
+    const header = ['Task ID', 'Milestone', 'Title', 'Priority', 'Complexity', 'Owner', 'Dependencies', 'Status', 'Acceptance Criteria'];
+    const rows = dossier.executionPlan.tasks.map((t) => [
+      t.id,
+      t.milestoneId,
+      t.title,
+      t.priority,
+      t.complexity,
+      t.ownerRole,
+      t.dependencies.join('; '),
+      STATUS_LABELS[approvals.taskStatuses?.[t.id] || 'planned'],
+      t.acceptanceCriteria,
+    ]);
+    const csv = [header, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dossier.canonicalBrief.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'buildpilot'}-backlog.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const filteredEvidence = useMemo(() => {
     const needle = evidenceSearch.trim().toLowerCase();
@@ -446,6 +534,85 @@ export const DossierView: React.FC<DossierViewProps> = ({
             </div>
           </section>
 
+          {dossier.solutionSpec.solutionOptions && dossier.solutionSpec.solutionOptions.length > 0 && (
+            <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#0F172A]">
+                    Solution Alternatives & Trade-Off Comparison
+                  </h2>
+                  <p className="text-xs text-[#475569]">
+                    Generated options remain draft proposals until your team explicitly selects an approach.
+                  </p>
+                </div>
+                <span className="text-xs font-mono text-[#1D4ED8]">
+                  {approvals.selectedOptionId
+                    ? `User-Approved: ${approvals.selectedOptionId}`
+                    : 'Model Draft — Awaiting Human Selection'}
+                </span>
+              </div>
+              <div className="divide-y divide-[#E2E8F0]">
+                {dossier.solutionSpec.solutionOptions.map((opt) => {
+                  const isApproved = approvals.selectedOptionId === opt.id;
+                  return (
+                    <div key={opt.id} className="p-5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-semibold text-[#0F172A]">
+                            {opt.name}
+                            {opt.recommended && (
+                              <span className="ml-2 text-xs font-normal text-[#475569]">
+                                · AI Draft Recommendation
+                              </span>
+                            )}
+                          </h3>
+                          <p className="text-xs text-[#334155] leading-relaxed">{opt.summary}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            commitApprovals((prev) => ({
+                              ...prev,
+                              selectedOptionId: isApproved ? undefined : opt.id,
+                            }))
+                          }
+                          className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                            isApproved
+                              ? 'bg-[#15803D] text-white border-[#15803D]'
+                              : 'bg-white text-[#0F172A] border-[#CBD5E1] hover:border-[#1D4ED8]'
+                          }`}
+                        >
+                          {isApproved ? 'User-Approved Approach' : 'Approve Approach'}
+                        </button>
+                      </div>
+                      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-[#F1F5F9]">
+                        <div>
+                          <dt className="text-[#64748B]">Feasibility / Impact / Complexity</dt>
+                          <dd className="font-mono text-[#0F172A]">
+                            {opt.feasibility} / {opt.userImpact} / {opt.complexity}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#64748B]">Security Posture</dt>
+                          <dd className="text-[#334155]">{opt.securityPosture}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#64748B]">Demoability</dt>
+                          <dd className="text-[#334155]">{opt.demoability}</dd>
+                        </div>
+                      </dl>
+                      {opt.tradeoffs.length > 0 && (
+                        <p className="text-xs text-[#475569]">
+                          Trade-offs: {opt.tradeoffs.join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
             <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
               <h2 className="text-sm font-semibold text-[#0F172A]">End-to-End User Journey</h2>
@@ -750,6 +917,75 @@ export const DossierView: React.FC<DossierViewProps> = ({
               </ul>
             </section>
           </div>
+
+          {dossier.architecture.adrs && dossier.architecture.adrs.length > 0 && (
+            <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#0F172A]">
+                    Architecture Decision Records (ADRs)
+                  </h2>
+                  <p className="text-xs text-[#475569]">
+                    Review tradeoffs and mark approved decisions separately from raw model drafts.
+                  </p>
+                </div>
+                <span className="text-xs font-mono tabular-nums text-[#475569]">
+                  {(approvals.approvedAdrIds || []).length} / {dossier.architecture.adrs.length} approved
+                </span>
+              </div>
+              <div className="divide-y divide-[#E2E8F0]">
+                {dossier.architecture.adrs.map((adr) => {
+                  const approved = (approvals.approvedAdrIds || []).includes(adr.id);
+                  return (
+                    <div key={adr.id} className="p-5 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-mono font-semibold text-[#1D4ED8]">
+                            {adr.id} · {approved ? 'User-Approved Decision' : 'AI Draft Proposal'}
+                          </div>
+                          <h3 className="text-sm font-semibold text-[#0F172A]">{adr.title}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            commitApprovals((prev) => {
+                              const current = new Set(prev.approvedAdrIds || []);
+                              if (current.has(adr.id)) {
+                                current.delete(adr.id);
+                              } else {
+                                current.add(adr.id);
+                              }
+                              return { ...prev, approvedAdrIds: Array.from(current) };
+                            })
+                          }
+                          className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                            approved
+                              ? 'bg-[#15803D] text-white border-[#15803D]'
+                              : 'bg-white text-[#0F172A] border-[#CBD5E1] hover:border-[#1D4ED8]'
+                          }`}
+                        >
+                          {approved ? 'Approved' : 'Approve ADR'}
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#334155]">
+                        <strong className="font-semibold text-[#0F172A]">Decision:</strong> {adr.decision}
+                      </p>
+                      <p className="text-xs text-[#475569]">
+                        <strong className="font-semibold text-[#0F172A]">Context:</strong> {adr.context}
+                      </p>
+                      <p className="text-xs text-[#475569]">
+                        <strong className="font-semibold text-[#0F172A]">Trade-offs:</strong> {adr.tradeoffs}
+                      </p>
+                      <p className="text-xs text-[#64748B] font-mono">
+                        Alternatives: {adr.alternativesConsidered.join(', ')}
+                        {adr.evidenceIds.length > 0 ? ` · Evidence: ${adr.evidenceIds.join(', ')}` : ''}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -801,21 +1037,31 @@ export const DossierView: React.FC<DossierViewProps> = ({
           <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
             <div className="px-6 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-[#0F172A]">Prioritized Implementation Backlog</h2>
-              <div role="group" aria-label="Filter tasks by priority" className="flex items-center gap-1 p-1 bg-[#E2E8F0]/60 rounded-md">
-                {(['All', 'P0', 'P1', 'P2'] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setTaskPriorityFilter(p)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                      taskPriorityFilter === p
-                        ? 'bg-white text-[#0F172A] shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleExportBacklogCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] rounded-md transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  Export Backlog CSV
+                </button>
+                <div role="group" aria-label="Filter tasks by priority" className="flex items-center gap-1 p-1 bg-[#E2E8F0]/60 rounded-md">
+                  {(['All', 'P0', 'P1', 'P2'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setTaskPriorityFilter(p)}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                        taskPriorityFilter === p
+                          ? 'bg-white text-[#0F172A] shadow-xs'
+                          : 'text-[#475569] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -827,42 +1073,71 @@ export const DossierView: React.FC<DossierViewProps> = ({
                     <th className="py-2.5 px-4">Task & Acceptance Criteria</th>
                     <th className="py-2.5 px-4">Priority / Size</th>
                     <th className="py-2.5 px-4">Owner</th>
+                    <th className="py-2.5 px-4">Progress Status</th>
                     <th className="py-2.5 px-4">Depends On</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
-                  {filteredTasks.map((task) => (
-                    <tr key={task.id} className="align-top">
-                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
-                        {task.id}
-                        <div className="text-[#64748B] font-normal">{task.milestoneId}</div>
-                      </td>
-                      <td className="py-3.5 px-4 space-y-1">
-                        <div className="font-medium text-[#0F172A]">{task.title}</div>
-                        <div className="text-xs text-[#475569]">
-                          Acceptance: {task.acceptanceCriteria}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs font-mono whitespace-nowrap">
-                        <span
-                          className={
-                            task.priority === 'P0'
-                              ? 'font-semibold text-[#B91C1C]'
-                              : 'font-medium text-[#475569]'
-                          }
-                        >
-                          {task.priority}
-                        </span>
-                        <span className="text-[#64748B]"> / {task.complexity}</span>
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-[#334155] whitespace-nowrap">
-                        {task.ownerRole}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-[#475569] whitespace-nowrap">
-                        {task.dependencies.length > 0 ? task.dependencies.join(', ') : 'None'}
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredTasks.map((task) => {
+                    const currentStatus = approvals.taskStatuses?.[task.id] || 'planned';
+                    return (
+                      <tr key={task.id} className="align-top">
+                        <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
+                          {task.id}
+                          <div className="text-[#64748B] font-normal">{task.milestoneId}</div>
+                        </td>
+                        <td className="py-3.5 px-4 space-y-1">
+                          <div className="font-medium text-[#0F172A]">{task.title}</div>
+                          <div className="text-xs text-[#475569]">
+                            Acceptance: {task.acceptanceCriteria}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs font-mono whitespace-nowrap">
+                          <span
+                            className={
+                              task.priority === 'P0'
+                                ? 'font-semibold text-[#B91C1C]'
+                                : 'font-medium text-[#475569]'
+                            }
+                          >
+                            {task.priority}
+                          </span>
+                          <span className="text-[#64748B]"> / {task.complexity}</span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-[#334155] whitespace-nowrap">
+                          {task.ownerRole}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <label htmlFor={`task-status-${task.id}`} className="sr-only">
+                            Status for {task.id}
+                          </label>
+                          <select
+                            id={`task-status-${task.id}`}
+                            value={currentStatus}
+                            onChange={(e) =>
+                              commitApprovals((prev) => ({
+                                ...prev,
+                                taskStatuses: {
+                                  ...(prev.taskStatuses || {}),
+                                  [task.id]: e.target.value as TraceabilityStatus,
+                                },
+                              }))
+                            }
+                            className="px-2 py-1 text-xs bg-white border border-[#CBD5E1] rounded text-[#0F172A]"
+                          >
+                            {TRACEABILITY_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {STATUS_LABELS[st]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-xs text-[#475569] whitespace-nowrap">
+                          {task.dependencies.length > 0 ? task.dependencies.join(', ') : 'None'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1050,6 +1325,90 @@ export const DossierView: React.FC<DossierViewProps> = ({
               </div>
             </section>
           </div>
+
+          {/* Offline Deterministic Submission Hygiene Checker */}
+          <section className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-[#0F172A]">
+                Submission Hygiene & Secret Leak Pre-Flight Check (Offline Static Inspection)
+              </h2>
+              <p className="text-xs text-[#475569]">
+                Inspect your README or submission notes locally without executing code. Outputs an internal readiness ratio — never an official judging score or rank prediction.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="hygiene-readme-input" className="block text-xs font-medium text-[#0F172A]">
+                README / Submission Markdown to Inspect
+              </label>
+              <textarea
+                id="hygiene-readme-input"
+                rows={4}
+                value={hygieneReadme}
+                onChange={(e) => setHygieneReadme(e.target.value)}
+                className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#CBD5E1] rounded-md"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-5 text-xs text-[#334155]">
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" checked={hygieneEnvOk} onChange={(e) => setHygieneEnvOk(e.target.checked)} />
+                .env.example verified
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" checked={hygieneTestsOk} onChange={(e) => setHygieneTestsOk(e.target.checked)} />
+                Offline tests pass
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" checked={hygieneBranchOk} onChange={(e) => setHygieneBranchOk(e.target.checked)} />
+                Single public branch
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input type="checkbox" checked={hygieneSizeOk} onChange={(e) => setHygieneSizeOk(e.target.checked)} />
+                Repo under 10 MB
+              </label>
+              <button
+                type="button"
+                onClick={handleRunHygieneCheck}
+                className="ml-auto px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap"
+              >
+                Run Hygiene Check
+              </button>
+            </div>
+
+            {hygieneReport && (
+              <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#0F172A]">{hygieneReport.label}</p>
+                  <p className="text-xs font-mono tabular-nums text-[#1D4ED8] font-semibold">
+                    {hygieneReport.completedChecks}/{hygieneReport.totalChecks} checks passed ({hygieneReport.readinessPercent}%)
+                  </p>
+                </div>
+                <p className="text-[11px] text-[#64748B]">Formula: {hygieneReport.formula}</p>
+                <ul className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] text-xs">
+                  {hygieneReport.checks.map((chk) => (
+                    <li key={chk.id} className="py-2 flex items-start justify-between gap-4">
+                      <div>
+                        <span className="font-medium text-[#0F172A]">{chk.label}</span>
+                        <p className="text-[#475569]">{chk.detail}</p>
+                      </div>
+                      <span
+                        className={`font-semibold shrink-0 ${
+                          chk.status === 'Pass'
+                            ? 'text-[#15803D]'
+                            : chk.status === 'Warn'
+                              ? 'text-[#B45309]'
+                              : 'text-[#B91C1C]'
+                        }`}
+                      >
+                        {chk.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         </div>
       )}
 

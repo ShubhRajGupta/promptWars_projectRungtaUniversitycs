@@ -4,12 +4,12 @@ FROM node:22-slim AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
 
 COPY . .
 RUN npm run build
 
-# Stage 2: Production runtime (slim, non-root, Cloud Run PORT contract)
+# Stage 2: Production runtime (slim, non-root, Cloud Run / Render PORT contract)
 FROM node:22-slim AS runtime
 
 WORKDIR /app
@@ -19,7 +19,7 @@ ENV APP_ENV=production
 ENV PORT=8080
 
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi && npm cache clean --force
 
 # Copy only runtime server source, shared schemas, built frontend, and public Firebase web config
 COPY --from=builder /app/dist ./dist

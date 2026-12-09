@@ -1,0 +1,43 @@
+name: Security & Hygiene Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Verify repository stays under 10 MB
+        run: |
+          SIZE_KB=$(du -sk --exclude=.git --exclude=node_modules --exclude=dist . | cut -f1)
+          echo "Tracked source footprint: ${SIZE_KB} KB"
+          test "$SIZE_KB" -lt 10240
+
+      - name: Scan for leaked secret patterns
+        run: |
+          ! grep -rnE 'AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|private_key_id' server src shared docs wiki .env.example
+
+      - name: Audit high/critical npm advisories (non-blocking report)
+        run: npm audit --audit-level=high || true

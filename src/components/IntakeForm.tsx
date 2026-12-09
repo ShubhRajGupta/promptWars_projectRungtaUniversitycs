@@ -4,11 +4,20 @@ import {
   ALLOWED_TRACKS,
   DEFAULT_HACK2SKILL_RUBRIC,
   ProjectBriefSchema,
+  RUBRIC_SOURCE_TYPES,
   type Hack2SkillTrack,
   type ProjectBrief,
   type RubricCriterionInput,
+  type RubricSourceType,
 } from '../../shared/schemas';
 import { SAMPLE_BRIEF_PRESETS } from '../../shared/demoFixture';
+import { parsePastedRubricText } from '../../shared/hygieneChecker';
+
+const SOURCE_LABELS: Record<RubricSourceType, string> = {
+  official_event_doc: 'Official Event Doc',
+  user_provided: 'User Provided',
+  team_quality_target: 'Team Quality Target',
+};
 
 interface IntakeFormProps {
   initialBrief?: ProjectBrief;
@@ -30,6 +39,9 @@ const EMPTY_BRIEF: ProjectBrief = {
   requiredTech: '',
   prohibitedTech: '',
   deploymentConstraints: '',
+  rubricScaleLabel: 'Qualitative Readiness (Unweighted)',
+  rubricSourceNote:
+    'Default team quality parameters — official event weights are not assumed unless entered by the user.',
   rubricCriteria: [...DEFAULT_HACK2SKILL_RUBRIC],
 };
 
@@ -44,6 +56,9 @@ export const IntakeForm: React.FC<IntakeFormProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newCriterionName, setNewCriterionName] = useState('');
   const [newCriterionDesc, setNewCriterionDesc] = useState('');
+  const [newCriterionSource, setNewCriterionSource] = useState<RubricSourceType>('user_provided');
+  const [pasteModeOpen, setPasteModeOpen] = useState(false);
+  const [pastedRubricText, setPastedRubricText] = useState('');
 
   const updateField = <K extends keyof ProjectBrief>(key: K, value: ProjectBrief[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -89,11 +104,36 @@ export const IntakeForm: React.FC<IntakeFormProps> = ({
 
     const nextCriteria: RubricCriterionInput[] = [
       ...form.rubricCriteria,
-      { id, name, weight: 'Custom Criterion', description: desc },
+      {
+        id,
+        name,
+        weight: 'Custom Criterion',
+        description: desc,
+        sourceType: newCriterionSource,
+        helperText: '',
+      },
     ];
     updateField('rubricCriteria', nextCriteria);
     setNewCriterionName('');
     setNewCriterionDesc('');
+  };
+
+  const handleImportPastedRubric = () => {
+    const imported = parsePastedRubricText(pastedRubricText, newCriterionSource);
+    if (imported.length === 0) {
+      setErrors((prev) => ({
+        ...prev,
+        rubricCriteria: 'Paste at least one line formatted as "Criterion Name: Description".',
+      }));
+      return;
+    }
+    updateField('rubricCriteria', imported);
+    updateField(
+      'rubricSourceNote',
+      `Imported ${imported.length} criteria marked as ${SOURCE_LABELS[newCriterionSource]}.`
+    );
+    setPastedRubricText('');
+    setPasteModeOpen(false);
   };
 
   const handleRemoveCriterion = (id: string) => {
@@ -106,6 +146,11 @@ export const IntakeForm: React.FC<IntakeFormProps> = ({
 
   const handleResetRubric = () => {
     updateField('rubricCriteria', [...DEFAULT_HACK2SKILL_RUBRIC]);
+    updateField('rubricScaleLabel', 'Qualitative Readiness (Unweighted)');
+    updateField(
+      'rubricSourceNote',
+      'Default team quality parameters — official event weights are not assumed unless entered by the user.'
+    );
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -395,21 +440,89 @@ export const IntakeForm: React.FC<IntakeFormProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 id="intake-rubric-heading" className="text-base font-semibold text-[#0F172A]">
-              03. Judging Rubric Criteria ({form.rubricCriteria.length})
+              03. Judging Rubric Criteria & Provenance ({form.rubricCriteria.length})
             </h2>
             <p className="text-xs text-[#475569]">
-              Pre-populated with all six Hack2Skill evaluation parameters. Customize or add criteria to map directly to features and tests.
+              Pre-populated with six engineering quality targets. Paste official event criteria verbatim or edit manually — official scoring weights are never invented.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleResetRubric}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] rounded-md transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Reset to Hack2Skill 6
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPasteModeOpen((v) => !v)}
+              className="px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-md transition-colors whitespace-nowrap"
+            >
+              {pasteModeOpen ? 'Close Importer' : 'Paste Official Rubric'}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetRubric}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] rounded-md transition-colors whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              Reset Defaults
+            </button>
+          </div>
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label htmlFor="brief-rubric-scale" className="block text-xs font-medium text-[#475569]">
+              Evaluation Scale Label (Configurable — Never Assumed)
+            </label>
+            <input
+              id="brief-rubric-scale"
+              type="text"
+              maxLength={80}
+              value={form.rubricScaleLabel || ''}
+              onChange={(e) => updateField('rubricScaleLabel', e.target.value)}
+              placeholder="e.g., Qualitative Readiness (Unweighted), 1–10 per criterion, Pass/Fail"
+              className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="brief-rubric-source" className="block text-xs font-medium text-[#475569]">
+              Provenance for Imported / Added Criteria
+            </label>
+            <select
+              id="brief-rubric-source"
+              value={newCriterionSource}
+              onChange={(e) => setNewCriterionSource(e.target.value as RubricSourceType)}
+              className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md"
+            >
+              {RUBRIC_SOURCE_TYPES.map((st) => (
+                <option key={st} value={st}>
+                  {SOURCE_LABELS[st]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {pasteModeOpen && (
+          <div className="p-4 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md space-y-3">
+            <label htmlFor="paste-rubric-textarea" className="block text-xs font-medium text-[#0F172A]">
+              Paste criteria (one per line, e.g. &ldquo;Security: Input validation and server-only secrets&rdquo;)
+            </label>
+            <textarea
+              id="paste-rubric-textarea"
+              rows={4}
+              value={pastedRubricText}
+              onChange={(e) => setPastedRubricText(e.target.value)}
+              placeholder={'Impact & Problem Fit: Solves a real operational bottleneck\nTechnical Execution: Clean typed architecture and offline tests'}
+              className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md font-mono"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleImportPastedRubric}
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md"
+              >
+                Replace With Pasted Criteria
+              </button>
+            </div>
+          </div>
+        )}
 
         <ul className="divide-y divide-[#E2E8F0] border-t border-b border-[#E2E8F0]">
           {form.rubricCriteria.map((criterion) => (
@@ -417,7 +530,9 @@ export const IntakeForm: React.FC<IntakeFormProps> = ({
               <div className="space-y-0.5">
                 <div className="text-sm font-medium text-[#0F172A]">
                   {criterion.name}{' '}
-                  <span className="text-xs font-normal text-[#475569]">· {criterion.weight}</span>
+                  <span className="text-xs font-normal text-[#475569]">
+                    · {criterion.weight} · {SOURCE_LABELS[criterion.sourceType || 'team_quality_target']}
+                  </span>
                 </div>
                 <p className="text-xs text-[#475569] leading-relaxed">{criterion.description}</p>
               </div>

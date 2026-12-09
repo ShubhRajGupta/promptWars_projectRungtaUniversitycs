@@ -1,0 +1,7 @@
+# Known Limitations & Honest Disclosure — BuildPilot
+
+1. **No External Cloud Credentials in Sandbox:** External hosting platforms (Render / Google Cloud Run) cannot be provisioned directly from this sandbox without user-authenticated CLI tokens. A live AI Studio Shared App URL is active immediately, and [`render.yaml`](../render.yaml) + [`Dockerfile`](../Dockerfile) are ready for 1-click deployment after pushing to GitHub.
+2. **In-Memory Rate Limiter & Idempotency Cache:** `createRateLimiter` and the `Idempotency-Key` TTL cache live in process memory. On a single container instance (Render Free Tier / Cloud Run `max-instances=1`), they behave consistently; multi-instance horizontal scaling would require a shared Redis/Memorystore backing store.
+3. **Human Sign-Off Required:** AI-generated specifications, solution trade-offs, and ADRs are engineering drafts and do not substitute for formal security, legal, or clinical compliance review.
+4. **Static Hygiene Checker Scope:** The built-in Submission Hygiene Checker inspects pasted README/submission text offline without executing code or cloning external repositories. Automated live GitHub OAuth repository cloning is intentionally deferred to future scope.
+5. **No Official Rubric Weights Assumed:** BuildPilot's Readiness Check and Hygiene Check compute deterministic internal checklist ratios and explicitly disclose that they are **not** official judging scores or rank predictions.

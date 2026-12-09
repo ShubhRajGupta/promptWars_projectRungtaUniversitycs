@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: buildpilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: AUTH_REQUIRED
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false

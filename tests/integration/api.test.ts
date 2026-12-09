@@ -27,12 +27,17 @@ function createMockTokenVerifier(): TokenVerifier {
   };
 }
 
-function buildTestApp(options?: { failOnStage?: string; rateLimitPerMin?: number }) {
+function buildTestApp(options?: {
+  failOnStage?: string;
+  rateLimitPerMin?: number;
+  submissionFreeze?: boolean;
+}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     GEMINI_API_KEY: 'AIzaSyFakeSecretValueForRedactionTest12345',
     BUILDPILOT_RATE_LIMIT_PER_MIN: String(options?.rateLimitPerMin ?? 20),
     AUTH_REQUIRED: 'true',
+    SUBMISSION_FREEZE: options?.submissionFreeze ? 'true' : 'false',
   });
   const provider = new FakeAgentProvider({ failOnStage: options?.failOnStage });
   const repository = new InMemoryWorkspaceRepository();
@@ -208,5 +213,67 @@ describe('BuildPilot /api/v1 integration suite', () => {
       .send({ brief: sampleBrief });
     expect(second.status).toBe(429);
     expect(second.headers['retry-after']).toBeDefined();
+  });
+
+  it('serves /healthz, /readyz, /api/v1/features and enforces Idempotency-Key deduplication', async () => {
+    const app = buildTestApp();
+
+    const healthz = await request(app).get('/healthz');
+    expect(healthz.status).toBe(200);
+    expect(healthz.body.status).toBe('ok');
+
+    const readyz = await request(app).get('/readyz');
+    expect(readyz.status).toBe(200);
+    expect(readyz.body.status).toBe('ready');
+    expect(readyz.body.demoModeAvailable).toBe(true);
+    expect(JSON.stringify(readyz.body)).not.toContain('AIzaSy');
+
+    const features = await request(app).get('/api/v1/features');
+    expect(features.status).toBe(200);
+    expect(features.body.submissionFreeze).toBe(false);
+
+    const firstCreate = await request(app)
+      .post('/api/v1/workspaces')
+      .set('Authorization', 'Bearer token-user-a')
+      .set('Content-Type', 'application/json')
+      .set('Idempotency-Key', 'idem-ws-001')
+      .send({ brief: sampleBrief });
+    expect(firstCreate.status).toBe(201);
+
+    const replayCreate = await request(app)
+      .post('/api/v1/workspaces')
+      .set('Authorization', 'Bearer token-user-a')
+      .set('Content-Type', 'application/json')
+      .set('Idempotency-Key', 'idem-ws-001')
+      .send({ brief: sampleBrief });
+    expect(replayCreate.status).toBe(200);
+    expect(replayCreate.body.replayed).toBe(true);
+    expect(replayCreate.body.workspace.id).toBe(firstCreate.body.workspace.id);
+
+    const listRes = await request(app)
+      .get('/api/v1/workspaces')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(listRes.body.workspaces).toHaveLength(1);
+  });
+
+  it('enforces SUBMISSION_FREEZE by disabling experimental hygiene-check endpoint while keeping core endpoints live', async () => {
+    const activeApp = buildTestApp({ submissionFreeze: false });
+    const okRes = await request(activeApp)
+      .post('/api/v1/hygiene-check')
+      .set('Content-Type', 'application/json')
+      .send({ readmeText: '# Demo\nProblem Setup Architecture Limitations' });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.report.label).toContain('Not an Official Judging Score');
+
+    const frozenApp = buildTestApp({ submissionFreeze: true });
+    const frozenRes = await request(frozenApp)
+      .post('/api/v1/hygiene-check')
+      .set('Content-Type', 'application/json')
+      .send({ readmeText: '# Demo' });
+    expect(frozenRes.status).toBe(403);
+    expect(frozenRes.body.error.code).toBe('FEATURE_DISABLED');
+
+    const frozenDemo = await request(frozenApp).get('/api/v1/demo');
+    expect(frozenDemo.status).toBe(200);
   });
 });

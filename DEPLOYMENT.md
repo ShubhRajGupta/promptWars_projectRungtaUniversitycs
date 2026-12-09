@@ -1,10 +1,23 @@
-# BuildPilot — Google Cloud Run Deployment Guide & Status
+# BuildPilot — Free & Production Deployment Guide
 
-## Deployment Status (Honest Assessment)
+## Fastest Free Permanent Deployment (Recommended — No Credit Card Needed)
 
-- **Container & Runtime Contract**: Implemented and ready (`Dockerfile`, `.dockerignore`, non-root `node` user, binds to `$PORT` defaulting to `8080`, serves compiled React SPA at `/` and `/api/v1/*` from the same origin, includes `/api/v1/health`).
+### Option A: 1-Click Deploy on Render Free Tier (`render.yaml` included)
+1. Push this repository to a public GitHub repo (single `main` branch).
+2. Open [dashboard.render.com](https://dashboard.render.com/) → **New** → **Blueprint** → select your GitHub repo.
+3. Render automatically reads `render.yaml` and `Dockerfile`. Paste your `GEMINI_API_KEY` when prompted and click **Apply**.
+4. Your permanent HTTPS URL (e.g., `https://buildpilot.onrender.com`) goes live in ~3 minutes. Add that domain under **Firebase Console → Authentication → Settings → Authorized domains** if using Google Sign-In.
+
+### Option B: Built-In AI Studio Share / Cloud Run Deploy
+Click **Deploy / Share** in the top-right corner of Google AI Studio to publish directly to Cloud Run with zero CLI setup.
+
+---
+
+## Google Cloud Run Deployment Status (Honest Assessment)
+
+- **Container & Runtime Contract**: Implemented and ready (`Dockerfile`, `.dockerignore`, `render.yaml`, non-root `node` user, binds to `$PORT` defaulting to `8080`, serves compiled React SPA at `/` and `/api/v1/*` from the same origin, includes `/api/v1/health`).
 - **Firebase Auth & Cloud Firestore**: Provisioned for the AI Studio workspace (`firebase-applet-config.json`) with hardened Eight-Pillar `firestore.rules` audited via ESLint.
-- **Public Cloud Run Production Deployment**: **Not yet deployed from this sandbox.** Deploying to a user-owned Google Cloud Run service requires authenticated `gcloud` access, an enabled Cloud Billing account, Artifact Registry repository, Secret Manager secret (`GEMINI_API_KEY`), and explicit user authorization to create billable GCP resources. No deployment URL is fabricated.
+- **External Cloud Run / Render Live Push**: **Not executable directly from inside this sandbox** (no external `gcloud` or Render account credentials exist here). Follow Option A or Option B above to go live immediately.
 
 ---
 

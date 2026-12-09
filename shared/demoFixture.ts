@@ -34,6 +34,9 @@ export const SAMPLE_BRIEF_PRESETS: SampleBriefPreset[] = [
       prohibitedTech: 'Unverified third-party patient data brokers or plaintext PHI logging',
       deploymentConstraints:
         'Single Cloud Run container, HTTPS only, strict user-scoped access, offline-capable test suite',
+      rubricScaleLabel: 'Qualitative Readiness (Unweighted)',
+      rubricSourceNote:
+        'Default team quality parameters — official event weights are not assumed unless entered by the user.',
       rubricCriteria: [...DEFAULT_HACK2SKILL_RUBRIC],
     },
   },
@@ -54,6 +57,9 @@ export const SAMPLE_BRIEF_PRESETS: SampleBriefPreset[] = [
       requiredTech: 'Gemini with Google Search grounding, Firebase Auth, Cloud Run',
       prohibitedTech: 'Paid enterprise ERP connectors unavailable during hackathon',
       deploymentConstraints: 'Low-latency mobile-friendly web workspace under 10 MB repository size',
+      rubricScaleLabel: 'Qualitative Readiness (Unweighted)',
+      rubricSourceNote:
+        'Default team quality parameters — official event weights are not assumed unless entered by the user.',
       rubricCriteria: [...DEFAULT_HACK2SKILL_RUBRIC],
     },
   },
@@ -74,6 +80,9 @@ export const SAMPLE_BRIEF_PRESETS: SampleBriefPreset[] = [
       requiredTech: 'Gemini API with Search grounding, Cloud Firestore, React',
       prohibitedTech: 'Automated scraping of private citizen portals without authorization',
       deploymentConstraints: 'WCAG AA compliant UI, keyboard-first navigation, reduced-motion support',
+      rubricScaleLabel: 'Qualitative Readiness (Unweighted)',
+      rubricSourceNote:
+        'Default team quality parameters — official event weights are not assumed unless entered by the user.',
       rubricCriteria: [...DEFAULT_HACK2SKILL_RUBRIC],
     },
   },
@@ -398,6 +407,61 @@ export const DEMO_DOSSIER: BlueprintDossier = {
       'CareBridge is a bounded multi-stage engineering and care-transition planning agent that ingests clinic constraints, performs grounded guideline research, and outputs a verified 72-hour follow-up blueprint, architecture, execution plan, and compliance pack.',
     whyAgentNotChatbot:
       'Unlike a freeform chatbot, CareBridge executes a deterministic 13-stage workflow with bounded Google Search fan-out, URL canonicalization, evidence-gap reflection (at most 1 follow-up pass), rubric traceability, and a programmatic quality gate that flags missing proof before export.',
+    solutionOptions: [
+      {
+        id: 'opt-protocol-planner',
+        name: 'De-Identified Protocol Planning Agent (Recommended)',
+        summary:
+          'Single-container React + Express agent synthesizing 72-hour nurse follow-up playbooks from de-identified clinic protocols and grounded clinical references.',
+        feasibility: 'High',
+        userImpact: 'High',
+        complexity: 'Medium',
+        securityPosture:
+          'Strong — zero PHI transmitted to LLMs, owner-scoped Firestore rules, server-only Gemini key.',
+        demoability:
+          'High — judges can inspect live SSE research, Mermaid architecture, quality gate, and ZIP export in under 3 minutes.',
+        recommended: true,
+        tradeoffs: [
+          'Avoids HIPAA/EHR HL7 write-back risk within a 48-hour hackathon deadline.',
+          'Requires human clinical coordinator sign-off before operational adoption.',
+        ],
+      },
+      {
+        id: 'opt-fhir-ehr-bridge',
+        name: 'Live Bidirectional HL7/FHIR EHR Integration Agent',
+        summary:
+          'Directly ingests live hospital discharge feeds via FHIR R4 APIs and writes follow-up tasks back into the clinic EHR.',
+        feasibility: 'Low',
+        userImpact: 'High',
+        complexity: 'High',
+        securityPosture:
+          'High compliance burden — requires hospital BAA, PHI encryption-in-use, and production OAuth sandbox approvals.',
+        demoability:
+          'Low — depends on external hospital sandbox availability and mocked EHR data.',
+        recommended: false,
+        tradeoffs: [
+          'Eliminates manual handoff once approved in production.',
+          'Unrealistic to verify truthfully inside a 48-hour sprint.',
+        ],
+      },
+      {
+        id: 'opt-static-checklist-form',
+        name: 'Static Rule-Based Discharge Checklist Generator',
+        summary:
+          'Pre-authored static forms with manual checkbox templates and no grounded clinical research or architecture synthesis.',
+        feasibility: 'High',
+        userImpact: 'Low',
+        complexity: 'Low',
+        securityPosture: 'Simple — purely client-side templates with minimal attack surface.',
+        demoability:
+          'Medium — predictable but lacks adaptive research grounding and decision traceability.',
+        recommended: false,
+        tradeoffs: [
+          'Fastest to prototype with zero AI cost.',
+          'Fails to adapt to novel constraints or cite current clinical guidance.',
+        ],
+      },
+    ],
     userJourney: [
       {
         step: 1,
@@ -579,6 +643,44 @@ export const DEMO_DOSSIER: BlueprintDossier = {
         layer: 'Infrastructure',
         responsibility: 'Runs the single non-root container bound to $PORT with Secret Manager environment injection.',
         technology: 'Docker multi-stage build, Cloud Run, Secret Manager',
+      },
+    ],
+    adrs: [
+      {
+        id: 'ADR-01',
+        title: 'De-Identified Protocol Inputs Instead of Live PHI Ingestion',
+        context:
+          'Hospital discharge workflows touch sensitive health data, while a 48-hour hackathon cannot execute a full BAA/EHR security accreditation.',
+        decision:
+          'Restrict CareBridge inputs to de-identified care pathways and clinic operational constraints, validated via Zod before any Gemini request.',
+        alternativesConsidered: ['Direct FHIR R4 patient feed ingestion', 'Unvalidated free-text notes'],
+        tradeoffs:
+          'Eliminates accidental PHI leakage to external APIs while requiring nurses to apply the generated checklist inside their existing hospital chart.',
+        evidenceIds: ['ev-owasp-asvs', 'ev-ahrq-red'],
+      },
+      {
+        id: 'ADR-02',
+        title: 'Single-Container Modular Monolith with Immutable Run Audit Log',
+        context:
+          'A 3-person team needs fast deployment, strong security boundaries, and clear separation between AI drafts and human sign-off.',
+        decision:
+          'Deploy React SPA + Express API in one non-root container, keep completed Firestore run snapshots immutable, and store human approvals separately on the workspace brief.',
+        alternativesConsidered: ['Multi-container microservices', 'Overwriting run documents in place'],
+        tradeoffs:
+          'Minimizes operational failure points and guarantees auditable provenance between AI generation and human approval.',
+        evidenceIds: ['ev-cloud-run-sec'],
+      },
+      {
+        id: 'ADR-03',
+        title: 'Bounded Google Search Grounding with Max 1 Reflection Follow-Up',
+        context:
+          'Unbounded agent loops create unpredictable latency, quota spikes, and timeout failures during live demonstrations.',
+        decision:
+          'Cap initial lookups at 3 deduplicated queries, allow at most 1 reflection-triggered follow-up pass (max 2 queries), and cache identical queries per TTL.',
+        alternativesConsidered: ['Unbounded ReAct search loops', 'Static ungrounded LLM prompting'],
+        tradeoffs:
+          'Delivers predictable sub-minute execution and verifiable citations while explicitly logging remaining evidence gaps as engineering assumptions.',
+        evidenceIds: ['ev-gemini-grounding'],
       },
     ],
     dataFlow: [

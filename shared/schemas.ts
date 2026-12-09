@@ -107,11 +107,32 @@ export const AGENT_STAGES = [
 
 export type AgentStageId = (typeof AGENT_STAGES)[number]['id'];
 
+export const RUBRIC_SOURCE_TYPES = [
+  'official_event_doc',
+  'user_provided',
+  'team_quality_target',
+] as const;
+
+export type RubricSourceType = (typeof RUBRIC_SOURCE_TYPES)[number];
+
+export const TRACEABILITY_STATUSES = [
+  'not_started',
+  'planned',
+  'in_progress',
+  'implemented',
+  'verified',
+  'evidence_attached',
+] as const;
+
+export type TraceabilityStatus = (typeof TRACEABILITY_STATUSES)[number];
+
 export const DEFAULT_HACK2SKILL_RUBRIC = [
   {
     id: 'code-quality',
     name: 'Code Quality',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Modular structure, strict typing, clear boundaries, and readable maintainability.',
     description:
       'Modular architecture, clear naming, strict typing, separation of concerns, and maintainability.',
   },
@@ -119,6 +140,8 @@ export const DEFAULT_HACK2SKILL_RUBRIC = [
     id: 'security',
     name: 'Security',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Server-only secrets, input validation, owner-scoped auth, and safe rendering.',
     description:
       'No hardcoded credentials, .env.example, input validation, authentication/authorization, safe errors, least privilege.',
   },
@@ -126,6 +149,8 @@ export const DEFAULT_HACK2SKILL_RUBRIC = [
     id: 'efficiency',
     name: 'Efficiency',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Bounded loops, deduplicated queries, caching, and lightweight deployment.',
     description:
       'Bounded research loops, deduplicated queries, bounded concurrency, no redundant model calls, lightweight deployment.',
   },
@@ -133,6 +158,8 @@ export const DEFAULT_HACK2SKILL_RUBRIC = [
     id: 'testing',
     name: 'Testing',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Deterministic offline tests across unit, workflow, API, and frontend layers.',
     description:
       'Repeatable automated unit tests, workflow tests, API integration tests, and frontend tests without paid APIs.',
   },
@@ -140,6 +167,8 @@ export const DEFAULT_HACK2SKILL_RUBRIC = [
     id: 'accessibility',
     name: 'Accessibility',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Semantic landmarks, keyboard navigation, contrast, and reduced-motion support.',
     description:
       'Semantic HTML, keyboard operation, visible focus, accessible names, sufficient contrast, responsive layout, reduced motion.',
   },
@@ -147,6 +176,8 @@ export const DEFAULT_HACK2SKILL_RUBRIC = [
     id: 'problem-alignment',
     name: 'Problem-Statement Alignment',
     weight: 'Core Parameter',
+    sourceType: 'team_quality_target' as RubricSourceType,
+    helperText: 'Clear alignment between user problem, agent workflow, and verifiable evidence.',
     description:
       'Clear explanation of problem, target users, agent workflow, selected track, and criterion-by-criterion proof.',
   },
@@ -159,9 +190,23 @@ export const RubricCriterionInputSchema = z.object({
   name: z.string().trim().min(2).max(100),
   weight: z.string().trim().max(40).default('Core Parameter'),
   description: z.string().trim().min(5).max(400),
+  sourceType: z.enum(RUBRIC_SOURCE_TYPES).optional().default('team_quality_target'),
+  helperText: z.string().trim().max(240).optional().default(''),
+  maxScore: z.coerce.number().min(1).max(1000).optional(),
 });
 
 export type RubricCriterionInput = z.infer<typeof RubricCriterionInputSchema>;
+
+export const HumanApprovalsSchema = z.object({
+  selectedOptionId: z.string().max(64).optional(),
+  approvedAdrIds: z.array(z.string().max(64)).max(20).optional().default([]),
+  taskStatuses: z.record(z.string(), z.enum(TRACEABILITY_STATUSES)).optional().default({}),
+  criterionStatuses: z.record(z.string(), z.enum(TRACEABILITY_STATUSES)).optional().default({}),
+  reviewerNote: z.string().trim().max(1000).optional().default(''),
+  updatedAt: z.string().max(64).optional(),
+});
+
+export type HumanApprovals = z.infer<typeof HumanApprovalsSchema>;
 
 export const ProjectBriefSchema = z.object({
   title: z
@@ -183,11 +228,26 @@ export const ProjectBriefSchema = z.object({
   requiredTech: z.string().trim().max(400).optional().default(''),
   prohibitedTech: z.string().trim().max(300).optional().default(''),
   deploymentConstraints: z.string().trim().max(400).optional().default(''),
+  rubricScaleLabel: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .default('Qualitative Readiness (Unweighted)'),
+  rubricSourceNote: z
+    .string()
+    .trim()
+    .max(240)
+    .optional()
+    .default(
+      'Default team quality parameters — official event weights are not assumed unless entered by the user.'
+    ),
   rubricCriteria: z
     .array(RubricCriterionInputSchema)
     .min(1)
     .max(12)
     .default([...DEFAULT_HACK2SKILL_RUBRIC]),
+  humanApprovals: HumanApprovalsSchema.optional(),
 });
 
 export type ProjectBrief = z.infer<typeof ProjectBriefSchema>;
@@ -235,9 +295,37 @@ export const ProblemBriefOutputSchema = z.object({
   measurableOutcomes: z.array(z.string()).min(1),
 });
 
+export const SolutionOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  summary: z.string(),
+  feasibility: z.enum(['High', 'Medium', 'Low']),
+  userImpact: z.enum(['High', 'Medium', 'Low']),
+  complexity: z.enum(['Low', 'Medium', 'High']),
+  securityPosture: z.string(),
+  demoability: z.string(),
+  recommended: z.boolean().default(false),
+  tradeoffs: z.array(z.string()),
+});
+
+export type SolutionOption = z.infer<typeof SolutionOptionSchema>;
+
+export const ArchitectureDecisionRecordSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  context: z.string(),
+  decision: z.string(),
+  alternativesConsidered: z.array(z.string()),
+  tradeoffs: z.string(),
+  evidenceIds: z.array(z.string()).default([]),
+});
+
+export type ArchitectureDecisionRecord = z.infer<typeof ArchitectureDecisionRecordSchema>;
+
 export const SolutionSpecSchema = z.object({
   productConcept: z.string(),
   whyAgentNotChatbot: z.string(),
+  solutionOptions: z.array(SolutionOptionSchema).max(4).optional(),
   userJourney: z.array(
     z.object({
       step: z.number().int().min(1),
@@ -267,6 +355,7 @@ export const SystemArchitectureSchema = z.object({
       technology: z.string(),
     })
   ),
+  adrs: z.array(ArchitectureDecisionRecordSchema).max(8).optional(),
   dataFlow: z.array(z.string()),
   apiContracts: z.array(
     z.object({
