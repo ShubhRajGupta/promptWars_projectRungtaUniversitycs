@@ -1,13 +1,11 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express from 'express';
 import { loadConfig } from './server/core/config.js';
 import { logStructured } from './server/core/logging.js';
 import { createFirebaseTokenVerifier } from './server/core/security.js';
 import { GeminiAgentProvider } from './server/providers/geminiProvider.js';
 import { InMemoryWorkspaceRepository } from './server/repositories/workspaceRepository.js';
-import { createApiApp } from './server/api/app.js';
+import { createApiApp, mountProductionStaticAssets } from './server/api/app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,17 +30,7 @@ async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-      app.get('*', (req, res, next) => {
-        if (req.path.startsWith('/api/')) {
-          next();
-          return;
-        }
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+    mountProductionStaticAssets(app, path.resolve(__dirname, 'dist'));
   }
 
   app.listen(config.port, '0.0.0.0', () => {

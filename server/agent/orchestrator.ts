@@ -160,7 +160,6 @@ export async function runBuildPilotWorkflow(
   const executedQuerySet = new Set<string>();
   let totalPlannedQueries = 0;
   let totalExecutedQueries = 0;
-  let totalDroppedDuplicates = 0;
 
   const initialQueries = await executeStage('plan_research', async () => {
     const rawPlanned = await provider.planResearch(
@@ -175,7 +174,6 @@ export async function runBuildPilotWorkflow(
       executedQuerySet,
       config.maxInitialSearches
     );
-    totalDroppedDuplicates += droppedCount;
     return {
       value: accepted,
       summary: `Scheduled ${accepted.length} distinct grounded queries (budget ${config.maxInitialSearches}, deduplicated ${droppedCount}).`,
@@ -278,7 +276,6 @@ export async function runBuildPilotWorkflow(
           executedQuerySet,
           config.maxFollowUpSearches
         );
-        totalDroppedDuplicates += deduped.droppedCount;
         if (deduped.accepted.length > 0) {
           activeQueries = deduped.accepted;
           followUpPasses += 1;

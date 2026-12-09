@@ -7,7 +7,13 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export enum OperationType {
@@ -39,13 +45,33 @@ export interface FirestoreErrorInfo {
 const isPlaceholderConfig =
   !firebaseConfig.projectId || firebaseConfig.projectId === 'remixed-project-id';
 
+const isBrowserRuntime =
+  typeof window !== 'undefined' &&
+  typeof navigator !== 'undefined' &&
+  !/jsdom/i.test(navigator.userAgent || '');
+
 let firebaseApp: FirebaseApp | null = null;
 let firestoreDb: Firestore | null = null;
 let firebaseAuth: Auth | null = null;
 
 if (!isPlaceholderConfig && typeof window !== 'undefined') {
   firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-  firestoreDb = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+  if (isBrowserRuntime) {
+    try {
+      firestoreDb = initializeFirestore(
+        firebaseApp,
+        {
+          experimentalForceLongPolling: true,
+          ignoreUndefinedProperties: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    } catch {
+      firestoreDb = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+    }
+  } else {
+    firestoreDb = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+  }
   firebaseAuth = getAuth(firebaseApp);
 }
 
@@ -114,6 +140,6 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
-if (typeof window !== 'undefined' && isFirebaseConfigured) {
+if (isBrowserRuntime && isFirebaseConfigured) {
   void testFirestoreConnection();
 }

@@ -1,8 +1,11 @@
 // @vitest-environment node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import request from 'supertest';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { createApiApp } from '../../server/api/app.js';
+import { createApiApp, mountProductionStaticAssets } from '../../server/api/app.js';
 import { loadConfig } from '../../server/core/config.js';
 import type { TokenVerifier } from '../../server/core/security.js';
 import { FakeAgentProvider } from '../../server/providers/fakeProvider.js';
@@ -275,5 +278,33 @@ describe('BuildPilot /api/v1 integration suite', () => {
 
     const frozenDemo = await request(frozenApp).get('/api/v1/demo');
     expect(frozenDemo.status).toBe(200);
+  });
+
+  it('mounts production static assets and SPA fallback cleanly under Express 5 without intercepting API routes', async () => {
+    const tempDist = fs.mkdtempSync(path.join(os.tmpdir(), 'buildpilot-dist-'));
+    try {
+      fs.writeFileSync(path.join(tempDist, 'index.html'), '<!doctype html><html><body>BuildPilot SPA</body></html>');
+      fs.writeFileSync(path.join(tempDist, 'asset.txt'), 'static-ok');
+
+      const app = buildTestApp();
+      expect(mountProductionStaticAssets(app, tempDist)).toBe(true);
+
+      const rootRes = await request(app).get('/');
+      expect(rootRes.status).toBe(200);
+      expect(rootRes.text).toContain('BuildPilot SPA');
+
+      const spaRouteRes = await request(app).get('/workspaces/demo-run');
+      expect(spaRouteRes.status).toBe(200);
+      expect(spaRouteRes.text).toContain('BuildPilot SPA');
+
+      const assetRes = await request(app).get('/asset.txt');
+      expect(assetRes.status).toBe(200);
+      expect(assetRes.text).toBe('static-ok');
+
+      const missingApiRes = await request(app).get('/api/v1/does-not-exist');
+      expect(missingApiRes.status).toBe(404);
+    } finally {
+      fs.rmSync(tempDist, { recursive: true, force: true });
+    }
   });
 });
