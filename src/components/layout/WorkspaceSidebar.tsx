@@ -55,15 +55,15 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   return (
     <aside
       aria-label="Workspace navigation"
-      className={`fixed inset-y-0 left-0 z-30 w-[264px] bg-[#F1F5F9] border-r border-[#E2E8F0] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 w-[240px] bg-[#F8FAFC] border-r border-[#E2E8F0] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
         mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
-      <div className="h-14 px-5 flex items-center justify-between border-b border-[#E2E8F0] bg-white">
+      <div className="h-13 px-4 flex items-center justify-between border-b border-[#E2E8F0]">
         <button
           type="button"
           onClick={onGoHome}
-          className="text-base font-bold tracking-tight text-[#0F172A] whitespace-nowrap"
+          className="text-sm font-bold tracking-tight text-[#0F172A] whitespace-nowrap"
         >
           BuildPilot
         </button>
@@ -77,26 +77,26 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         </button>
       </div>
 
-      <nav className="p-3 space-y-1 border-b border-[#E2E8F0]">
+      <nav className="p-2.5 space-y-0.5">
         <button
           type="button"
           onClick={onGoHome}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
             view === 'home'
-              ? 'bg-white text-[#1D4ED8] shadow-2xs'
-              : 'text-[#334155] hover:bg-white/70'
+              ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
+              : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent'
           }`}
         >
           <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-          Workspace Home
+          Home
         </button>
         <button
           type="button"
           onClick={onStartNewIntake}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
             view === 'intake'
-              ? 'bg-white text-[#1D4ED8] shadow-2xs'
-              : 'text-[#334155] hover:bg-white/70'
+              ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
+              : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent'
           }`}
         >
           <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -105,21 +105,21 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         <button
           type="button"
           onClick={onOpenDemo}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
             view === 'dossier' && activeWorkspace?.isDemo
-              ? 'bg-white text-[#1D4ED8] shadow-2xs'
-              : 'text-[#334155] hover:bg-white/70'
+              ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
+              : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent'
           }`}
         >
           <FolderKanban className="w-4 h-4 shrink-0" aria-hidden="true" />
-          Demo Workspace
+          Demo Dossier
         </button>
       </nav>
 
-      {/* Saved Workspaces History */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      {/* Saved Workspaces */}
+      <div className="flex-1 overflow-y-auto px-2.5 py-3 border-t border-[#E2E8F0] space-y-2">
         <div className="px-2 flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-[#475569]">Saved Workspaces</h2>
+          <h2 className="text-xs font-medium text-[#64748B]">Workspaces</h2>
           {user && (
             <span className="text-xs font-mono tabular-nums text-[#64748B]">
               {workspaces.length}
@@ -130,15 +130,15 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         {!authReady ? (
           <p className="px-2 text-xs text-[#64748B]">Checking session...</p>
         ) : !user ? (
-          <div className="px-2 py-2 space-y-2">
-            <p className="text-xs text-[#475569] leading-relaxed">
-              Sign in with Google to save private workspaces and run history in Cloud Firestore.
+          <div className="px-2 space-y-2.5">
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Sign in to save workspaces and history.
             </p>
             {isFirebaseConfigured && (
               <button
                 type="button"
                 onClick={onSignIn}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[#0F172A] bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] rounded-md transition-colors whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] rounded-md transition-colors whitespace-nowrap"
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                 Sign in with Google
@@ -146,13 +146,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             )}
           </div>
         ) : loadingWorkspaces ? (
-          <p className="px-2 text-xs text-[#64748B]">Loading saved workspaces...</p>
+          <p className="px-2 text-xs text-[#64748B]">Loading...</p>
         ) : workspaces.length === 0 ? (
-          <p className="px-2 text-xs text-[#64748B] leading-relaxed">
-            No saved workspaces yet. Create your first project blueprint to persist results.
-          </p>
+          <p className="px-2 text-xs text-[#64748B]">No saved workspaces yet.</p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             {workspaces.map((ws) => {
               const selected = activeWorkspace?.id === ws.id && view === 'dossier';
               return (
@@ -160,14 +158,14 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenSavedWorkspace(ws)}
-                    className={`w-full text-left px-3 py-2 pr-8 rounded-md transition-colors space-y-0.5 ${
+                    className={`w-full text-left px-2.5 py-2 pr-8 rounded-md transition-colors ${
                       selected
-                        ? 'bg-white text-[#1D4ED8] shadow-2xs'
-                        : 'text-[#0F172A] hover:bg-white/70'
+                        ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
+                        : 'text-[#0F172A] hover:bg-white/60 border border-transparent'
                     }`}
                   >
                     <div className="text-xs font-medium truncate">{ws.title}</div>
-                    <div className="text-[11px] text-[#64748B] truncate">
+                    <div className="text-[11px] text-[#64748B] truncate font-mono tabular-nums">
                       {ws.status} · {ws.updatedAt.slice(0, 10)}
                     </div>
                   </button>
@@ -175,7 +173,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                     type="button"
                     onClick={(e) => onDeleteWorkspace(ws, e)}
                     aria-label={`Delete workspace ${ws.title}`}
-                    className="absolute right-2 top-2.5 p-1 text-[#64748B] hover:text-[#B91C1C] opacity-70 hover:opacity-100 rounded transition-colors"
+                    className="absolute right-1.5 top-2 p-1 text-[#94A3B8] hover:text-[#B91C1C] opacity-0 group-hover:opacity-100 focus:opacity-100 rounded transition-opacity"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -192,31 +190,25 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
         )}
       </div>
 
-      {/* Account Footer */}
-      <div className="p-3 border-t border-[#E2E8F0] bg-white">
-        {user ? (
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[#0F172A] truncate">
-                {user.displayName || 'Authenticated User'}
-              </p>
-              <p className="text-[11px] text-[#64748B] truncate">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onSignOut}
-              aria-label="Sign out"
-              className="p-1.5 text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] rounded-md shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+      {/* Account Footer (only rendered when signed in) */}
+      {user && (
+        <div className="p-3 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#0F172A] truncate">
+              {user.displayName || 'Account'}
+            </p>
+            <p className="text-[11px] text-[#64748B] truncate">{user.email}</p>
           </div>
-        ) : (
-          <p className="text-[11px] text-[#64748B]">
-            Hack2Skill · Build an AI Agent That Gets Things Done
-          </p>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label="Sign out"
+            className="p-1.5 text-[#475569] hover:text-[#0F172A] rounded-md shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </aside>
   );
 };

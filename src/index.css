@@ -21,6 +21,7 @@
     font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-canvas);
+    scroll-behavior: smooth;
   }
 
   h1, h2, h3, h4 {
@@ -42,7 +43,335 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================================
+   Motion & Visual Effects Library (GPU-composited transform / opacity only)
+   ========================================================================== */
+
+@keyframes bp-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bp-view-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bp-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bp-shimmer-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-20deg);
+  }
+}
+
+@keyframes bp-progress-sheen {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+
+@keyframes bp-live-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes bp-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* 1. Choreographed View & Staggered Entrance */
+.animate-view-enter {
+  animation: bp-view-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up {
+  animation: bp-fade-up 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pop-in {
+  animation: bp-pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-1 { animation-delay: 40ms; }
+.stagger-2 { animation-delay: 85ms; }
+.stagger-3 { animation-delay: 130ms; }
+.stagger-4 { animation-delay: 175ms; }
+
+/* 2. Architectural Blueprint Dot Grid with Radial Vignette Mask */
+.bp-blueprint-grid {
+  background-image: radial-gradient(rgba(29, 78, 216, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 80% 70% at 30% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 30% 25%, #000 35%, transparent 100%);
+}
+
+/* 3. Cursor-Tracking Spotlight Sheen */
+.bp-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.bp-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(29, 78, 216, 0.085),
+    rgba(37, 99, 235, 0.025) 45%,
+    transparent 72%
+  );
+}
+
+/* 4. Specular Light Sweep + Tactile Press CTA */
+.bp-btn-sheen {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.bp-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+}
+
+.bp-btn-sheen:hover::after {
+  animation: bp-shimmer-sweep 650ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-btn-sheen:hover {
+  transform: translate3d(0, -1px, 0);
+  box-shadow: 0 6px 18px -6px rgba(29, 78, 216, 0.45);
+}
+
+.bp-btn-sheen:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+/* 5. Tactile Press Secondary Button */
+.bp-btn-tactile {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.bp-btn-tactile:active {
+  transform: scale(0.98);
+}
+
+/* 6. Kinetic Text Accent Gradient */
+.bp-kinetic-text {
+  background: linear-gradient(110deg, #0F172A 0%, #1D4ED8 45%, #0F172A 90%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bp-gradient-pan 7s ease-in-out infinite;
+}
+
+/* 7. Liquid Shimmer Progress Bar */
+.bp-progress-fill {
+  position: relative;
+  overflow: hidden;
+  transform-origin: left center;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  animation: bp-progress-sheen 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* 8. Live Stage Ripple Ring (strictly for active streaming step) */
+.bp-live-ripple {
+  position: relative;
+}
+
+.bp-live-ripple::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 1.5px solid #1D4ED8;
+  animation: bp-live-ripple 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* 9. Animated Link Underline Reveal */
+.bp-underline-slide {
+  position: relative;
+}
+
+.bp-underline-slide::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bp-underline-slide:hover::after,
+.bp-underline-slide:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* 10. Ambient Workspace Background (Aurora Orbs, Grid, Trace Beam, Matte Grain) */
+@keyframes bp-orb-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-34px, 26px, 0) scale(1.06);
+  }
+}
+
+@keyframes bp-orb-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(38px, -28px, 0) scale(1.08);
+  }
+}
+
+@keyframes bp-trace-travel {
+  0% {
+    stroke-dashoffset: 1600;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.bp-bg-orb-a {
+  background: radial-gradient(circle, rgba(29, 78, 216, 0.11) 0%, rgba(56, 189, 248, 0.05) 42%, transparent 72%);
+  filter: blur(42px);
+  animation: bp-orb-drift-a 18s ease-in-out infinite;
+}
+
+.bp-bg-orb-b {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, rgba(29, 78, 216, 0.03) 48%, transparent 72%);
+  filter: blur(48px);
+  animation: bp-orb-drift-b 22s ease-in-out infinite;
+}
+
+.bp-bg-orb-c {
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.08) 0%, transparent 70%);
+  filter: blur(44px);
+  animation: bp-orb-drift-a 26s ease-in-out infinite reverse;
+}
+
+.bp-canvas-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 30%, transparent 100%);
+}
+
+.bp-canvas-cursor-grid {
+  opacity: var(--bg-m-opacity, 0);
+  transition: opacity 280ms ease;
+  background-image:
+    linear-gradient(to right, rgba(29, 78, 216, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 78, 216, 0.13) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(240px circle at var(--bg-mx, 50%) var(--bg-my, 50%), #000 0%, transparent 80%);
+  -webkit-mask-image: radial-gradient(240px circle at var(--bg-mx, 50%) var(--bg-my, 50%), #000 0%, transparent 80%);
+}
+
+.bp-trace-beam {
+  stroke-dasharray: 220 1380;
+  animation: bp-trace-travel 11s linear infinite;
+}
+
+.bp-canvas-grain {
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

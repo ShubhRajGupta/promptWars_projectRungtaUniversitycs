@@ -36,14 +36,9 @@ export const SubmissionPackTab: React.FC<SubmissionPackTabProps> = ({
       id="panel-pack"
       role="tabpanel"
       aria-labelledby="tab-pack"
-      className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start"
+      className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 items-start"
     >
-      <aside className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 className="text-xs font-semibold text-[#0F172A]">
-            Submission Artifacts ({artifacts.length})
-          </h2>
-        </div>
+      <aside className="border border-[#E2E8F0] rounded-lg overflow-hidden">
         <ul className="divide-y divide-[#E2E8F0]">
           {artifacts.map((artifact) => {
             const selected = activeArtifact?.filename === artifact.filename;
@@ -52,17 +47,18 @@ export const SubmissionPackTab: React.FC<SubmissionPackTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedArtifactName(artifact.filename)}
-                  className={`w-full text-left px-4 py-3 transition-colors space-y-0.5 ${
+                  className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-baseline justify-between gap-2 ${
                     selected
                       ? 'bg-[#EFF6FF] text-[#1D4ED8]'
                       : 'bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
                   }`}
                 >
-                  <div className="text-xs font-mono font-semibold">{artifact.filename}</div>
-                  <div className="text-xs text-[#475569] truncate">{artifact.title}</div>
-                  <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                  <span className="text-xs font-mono font-medium truncate">
+                    {artifact.filename}
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-[#64748B] shrink-0">
                     {(artifact.byteLength / 1024).toFixed(1)} KB
-                  </div>
+                  </span>
                 </button>
               </li>
             );
@@ -71,29 +67,26 @@ export const SubmissionPackTab: React.FC<SubmissionPackTabProps> = ({
       </aside>
 
       {activeArtifact && (
-        <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-mono font-semibold text-[#0F172A]">
-                {activeArtifact.filename}
-              </h2>
-              <p className="text-xs text-[#475569]">{activeArtifact.summary}</p>
-            </div>
+        <section className="border border-[#E2E8F0] rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-mono font-semibold text-[#0F172A]">
+              {activeArtifact.filename}
+            </h2>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => void handleCopyArtifact(activeArtifact.filename, activeArtifact.content)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#E2E8F0] hover:border-[#1D4ED8] rounded-md transition-colors whitespace-nowrap"
+                className="bp-btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#E2E8F0] hover:border-[#1D4ED8] rounded-md whitespace-nowrap"
               >
                 {copiedFile === activeArtifact.filename ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-[#15803D] animate-pop-in" aria-hidden="true" />
                     Copied
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    Copy Markdown
+                    Copy
                   </>
                 )}
               </button>
@@ -101,7 +94,7 @@ export const SubmissionPackTab: React.FC<SubmissionPackTabProps> = ({
                 type="button"
                 onClick={onDownloadZip}
                 disabled={zipLoading}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+                className="bp-btn-sheen inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 Download ZIP
@@ -109,7 +102,7 @@ export const SubmissionPackTab: React.FC<SubmissionPackTabProps> = ({
             </div>
           </div>
 
-          <div className="p-6 overflow-x-auto">
+          <div key={activeArtifact.filename} className="animate-view-enter p-5 overflow-x-auto">
             <pre className="text-xs font-mono text-[#0F172A] whitespace-pre-wrap leading-relaxed">
               {activeArtifact.content}
             </pre>

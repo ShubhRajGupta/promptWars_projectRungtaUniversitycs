@@ -37,6 +37,7 @@ import { DossierView } from './components/DossierView';
 import { HomeView } from './components/HomeView';
 import { TopHeader } from './components/layout/TopHeader';
 import { WorkspaceSidebar, type AppView } from './components/layout/WorkspaceSidebar';
+import { BackgroundCanvas } from './components/layout/BackgroundCanvas';
 
 export function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -376,7 +377,7 @@ export function App() {
           : activeWorkspace?.title || 'Engineering Dossier';
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex bg-white text-[#0F172A]">
       <WorkspaceSidebar
         view={view}
         mobileMenuOpen={mobileMenuOpen}
@@ -397,68 +398,70 @@ export function App() {
         onDeleteWorkspace={(ws, e) => void handleDeleteWorkspace(ws, e)}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="relative flex-1 flex flex-col min-w-0 bg-[#FAFBFD]">
+        <BackgroundCanvas />
         <TopHeader
           breadcrumbLabel={breadcrumbLabel}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onGoHome={() => setView('home')}
           onStartNewIntake={() => handleStartNewIntake()}
-          onOpenDemo={() => void handleOpenDemo()}
         />
 
-        <main className="flex-1 p-6 md:p-8 lg:p-10">
-          {view === 'home' && (
-            <HomeView
-              onStartNewIntake={handleStartNewIntake}
-              onOpenDemo={() => void handleOpenDemo()}
-            />
-          )}
+        <main className="relative z-10 flex-1 px-6 py-6 md:px-10 md:py-8">
+          <div key={`${view}-${activeWorkspace?.id ?? 'root'}`} className="animate-view-enter">
+            {view === 'home' && (
+              <HomeView
+                onStartNewIntake={handleStartNewIntake}
+                onOpenDemo={() => void handleOpenDemo()}
+              />
+            )}
 
-          {view === 'intake' && (
-            <IntakeForm
-              initialBrief={intakeInitialBrief}
-              editingWorkspaceTitle={editingWorkspaceId ? activeWorkspace?.title : undefined}
-              isSubmitting={isRunning}
-              onSubmit={(brief) => void handleSubmitIntake(brief)}
-              onCancel={() => setView(activeDossier ? 'dossier' : 'home')}
-            />
-          )}
+            {view === 'intake' && (
+              <IntakeForm
+                initialBrief={intakeInitialBrief}
+                editingWorkspaceTitle={editingWorkspaceId ? activeWorkspace?.title : undefined}
+                isSubmitting={isRunning}
+                onSubmit={(brief) => void handleSubmitIntake(brief)}
+                onCancel={() => setView(activeDossier ? 'dossier' : 'home')}
+              />
+            )}
 
-          {view === 'running' && (
-            <LiveRunTimeline
-              workspaceTitle={activeWorkspace?.title || 'Generating Engineering Blueprint'}
-              modelUsed={liveModelUsed}
-              isRunning={isRunning}
-              activeStageId={activeStageId}
-              stageMap={liveStageMap}
-              evidenceHighlights={liveEvidence}
-              errorMessage={runError}
-              wasCancelled={wasCancelled}
-              onCancelRun={() => abortRef.current?.abort()}
-              onRetryRun={() => {
-                if (activeWorkspace && lastSubmittedBrief) {
-                  void executeAgentRun(activeWorkspace, lastSubmittedBrief);
-                }
-              }}
-              onOpenDemo={() => void handleOpenDemo()}
-            />
-          )}
+            {view === 'running' && (
+              <LiveRunTimeline
+                workspaceTitle={activeWorkspace?.title || 'Generating Engineering Blueprint'}
+                modelUsed={liveModelUsed}
+                isRunning={isRunning}
+                activeStageId={activeStageId}
+                stageMap={liveStageMap}
+                evidenceHighlights={liveEvidence}
+                errorMessage={runError}
+                wasCancelled={wasCancelled}
+                onCancelRun={() => abortRef.current?.abort()}
+                onRetryRun={() => {
+                  if (activeWorkspace && lastSubmittedBrief) {
+                    void executeAgentRun(activeWorkspace, lastSubmittedBrief);
+                  }
+                }}
+                onOpenDemo={() => void handleOpenDemo()}
+              />
+            )}
 
-          {view === 'dossier' && activeDossier && (
-            <DossierView
-              dossier={activeDossier}
-              stageSummaries={activeStages}
-              humanApprovals={activeWorkspace?.brief.humanApprovals}
-              onUpdateApprovals={handleUpdateApprovals}
-              onEditBrief={handleEditCurrentBrief}
-              onRerun={() => {
-                if (activeWorkspace && !activeWorkspace.isDemo) {
-                  void executeAgentRun(activeWorkspace, activeWorkspace.brief);
-                }
-              }}
-              onStartOwnWorkspace={() => handleStartNewIntake()}
-            />
-          )}
+            {view === 'dossier' && activeDossier && (
+              <DossierView
+                dossier={activeDossier}
+                stageSummaries={activeStages}
+                humanApprovals={activeWorkspace?.brief.humanApprovals}
+                onUpdateApprovals={handleUpdateApprovals}
+                onEditBrief={handleEditCurrentBrief}
+                onRerun={() => {
+                  if (activeWorkspace && !activeWorkspace.isDemo) {
+                    void executeAgentRun(activeWorkspace, activeWorkspace.brief);
+                  }
+                }}
+                onStartOwnWorkspace={() => handleStartNewIntake()}
+              />
+            )}
+          </div>
         </main>
       </div>
     </div>

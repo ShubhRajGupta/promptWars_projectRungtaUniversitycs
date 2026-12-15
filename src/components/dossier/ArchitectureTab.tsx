@@ -18,63 +18,63 @@ export const ArchitectureTab: React.FC<ArchitectureTabProps> = ({
       id="panel-architecture"
       role="tabpanel"
       aria-labelledby="tab-architecture"
-      className="space-y-6"
+      className="space-y-8"
     >
-      <section className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-3">
-        <h2 className="text-base font-semibold text-[#0F172A]">Architecture Overview</h2>
-        <p className="text-sm text-[#334155] leading-relaxed">{dossier.architecture.overview}</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-[#E2E8F0] text-sm">
+      <section className="space-y-4">
+        <div className="space-y-1.5 max-w-3xl">
+          <h2 className="text-base font-semibold text-[#0F172A]">Architecture Overview</h2>
+          <p className="text-sm text-[#334155] leading-relaxed">{dossier.architecture.overview}</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#E2E8F0] text-sm">
           <div className="space-y-1">
-            <h3 className="text-xs font-semibold text-[#0F172A]">Persistence Model</h3>
-            <p className="text-[#475569] leading-relaxed">
+            <h3 className="text-xs font-semibold text-[#64748B]">Persistence</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
               {dossier.architecture.persistenceModel}
             </p>
           </div>
           <div className="space-y-1">
-            <h3 className="text-xs font-semibold text-[#0F172A]">Deployment Topology</h3>
-            <p className="text-[#475569] leading-relaxed">
+            <h3 className="text-xs font-semibold text-[#64748B]">Deployment</h3>
+            <p className="text-xs text-[#475569] leading-relaxed">
               {dossier.architecture.deploymentTopology}
             </p>
           </div>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 pt-6 border-t border-[#E2E8F0]">
         <MermaidDiagram
-          title="System Topology Diagram"
+          title="System Topology"
           definition={dossier.architecture.systemMermaid}
         />
         <MermaidDiagram
-          title="Agent Workflow Diagram"
+          title="Agent Workflow"
           definition={dossier.architecture.workflowMermaid}
         />
       </div>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 className="text-sm font-semibold text-[#0F172A]">Component Responsibilities</h2>
-        </div>
-        <div className="overflow-x-auto">
+      <section className="space-y-3 pt-6 border-t border-[#E2E8F0]">
+        <h2 className="text-base font-semibold text-[#0F172A]">Components</h2>
+        <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-xs font-medium text-[#475569]">
-                <th className="py-2.5 px-5">Component</th>
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#64748B]">
+                <th className="py-2.5 px-4">Component</th>
                 <th className="py-2.5 px-4">Layer</th>
                 <th className="py-2.5 px-4">Technology</th>
-                <th className="py-2.5 px-5">Responsibility</th>
+                <th className="py-2.5 px-4">Responsibility</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {dossier.architecture.components.map((comp, i) => (
                 <tr key={i}>
-                  <td className="py-3 px-5 font-medium text-[#0F172A] whitespace-nowrap">
+                  <td className="py-2.5 px-4 font-medium text-[#0F172A] whitespace-nowrap">
                     {comp.name}
                   </td>
-                  <td className="py-3 px-4 text-xs font-mono text-[#475569] whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-xs font-mono text-[#64748B] whitespace-nowrap">
                     {comp.layer}
                   </td>
-                  <td className="py-3 px-4 text-xs text-[#334155]">{comp.technology}</td>
-                  <td className="py-3 px-5 text-[#475569]">{comp.responsibility}</td>
+                  <td className="py-2.5 px-4 text-xs text-[#334155]">{comp.technology}</td>
+                  <td className="py-2.5 px-4 text-xs text-[#475569]">{comp.responsibility}</td>
                 </tr>
               ))}
             </tbody>
@@ -82,31 +82,29 @@ export const ArchitectureTab: React.FC<ArchitectureTabProps> = ({
         </div>
       </section>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 className="text-sm font-semibold text-[#0F172A]">API Contracts</h2>
-        </div>
-        <div className="overflow-x-auto">
+      <section className="space-y-3 pt-6 border-t border-[#E2E8F0]">
+        <h2 className="text-base font-semibold text-[#0F172A]">API Contracts</h2>
+        <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-xs font-medium text-[#475569]">
-                <th className="py-2.5 px-5">Method</th>
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#64748B]">
+                <th className="py-2.5 px-4">Method</th>
                 <th className="py-2.5 px-4">Endpoint</th>
-                <th className="py-2.5 px-4">Authentication</th>
-                <th className="py-2.5 px-5">Purpose</th>
+                <th className="py-2.5 px-4">Auth</th>
+                <th className="py-2.5 px-4">Purpose</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {dossier.architecture.apiContracts.map((api, i) => (
                 <tr key={i}>
-                  <td className="py-3 px-5 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
+                  <td className="py-2.5 px-4 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
                     {api.method}
                   </td>
-                  <td className="py-3 px-4 font-mono text-xs text-[#0F172A] whitespace-nowrap">
+                  <td className="py-2.5 px-4 font-mono text-xs text-[#0F172A] whitespace-nowrap">
                     {api.path}
                   </td>
-                  <td className="py-3 px-4 text-xs text-[#475569]">{api.auth}</td>
-                  <td className="py-3 px-5 text-[#334155]">{api.purpose}</td>
+                  <td className="py-2.5 px-4 text-xs text-[#64748B]">{api.auth}</td>
+                  <td className="py-2.5 px-4 text-xs text-[#334155]">{api.purpose}</td>
                 </tr>
               ))}
             </tbody>
@@ -114,18 +112,18 @@ export const ArchitectureTab: React.FC<ArchitectureTabProps> = ({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <section className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-2.5">
-          <h2 className="text-sm font-semibold text-[#0F172A]">Data Flow</h2>
-          <ol className="space-y-1.5 text-sm text-[#334155] list-decimal pl-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-[#E2E8F0]">
+        <section className="space-y-2">
+          <h2 className="text-xs font-semibold text-[#64748B]">Data Flow</h2>
+          <ol className="space-y-1 text-sm text-[#334155] list-decimal pl-4">
             {dossier.architecture.dataFlow.map((step, i) => (
               <li key={i}>{step}</li>
             ))}
           </ol>
         </section>
-        <section className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-2.5">
-          <h2 className="text-sm font-semibold text-[#0F172A]">Security Boundaries</h2>
-          <ul className="space-y-1.5 text-sm text-[#334155] list-disc pl-5">
+        <section className="space-y-2">
+          <h2 className="text-xs font-semibold text-[#64748B]">Security Boundaries</h2>
+          <ul className="space-y-1 text-sm text-[#334155] list-disc pl-4">
             {dossier.architecture.securityBoundaries.map((boundary, i) => (
               <li key={i}>{boundary}</li>
             ))}
@@ -134,29 +132,22 @@ export const ArchitectureTab: React.FC<ArchitectureTabProps> = ({
       </div>
 
       {dossier.architecture.adrs && dossier.architecture.adrs.length > 0 && (
-        <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-[#0F172A]">
-                Architecture Decision Records (ADRs)
-              </h2>
-              <p className="text-xs text-[#475569]">
-                Review tradeoffs and mark approved decisions separately from raw model drafts.
-              </p>
-            </div>
-            <span className="text-xs font-mono tabular-nums text-[#475569]">
-              {(approvals.approvedAdrIds || []).length} / {dossier.architecture.adrs.length} approved
+        <section className="space-y-3 pt-6 border-t border-[#E2E8F0]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#0F172A]">Architecture Decisions (ADRs)</h2>
+            <span className="text-xs font-mono tabular-nums text-[#64748B]">
+              {(approvals.approvedAdrIds || []).length}/{dossier.architecture.adrs.length} approved
             </span>
           </div>
-          <div className="divide-y divide-[#E2E8F0]">
+          <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#E2E8F0]">
             {dossier.architecture.adrs.map((adr) => {
               const approved = (approvals.approvedAdrIds || []).includes(adr.id);
               return (
-                <div key={adr.id} className="p-5 space-y-2">
+                <div key={adr.id} className="p-4 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs font-mono font-semibold text-[#1D4ED8]">
-                        {adr.id} · {approved ? 'User-Approved Decision' : 'AI Draft Proposal'}
+                      <div className="text-xs font-mono text-[#1D4ED8]">
+                        {adr.id} · {approved ? 'Approved' : 'Draft'}
                       </div>
                       <h3 className="text-sm font-semibold text-[#0F172A]">{adr.title}</h3>
                     </div>
@@ -183,17 +174,14 @@ export const ArchitectureTab: React.FC<ArchitectureTabProps> = ({
                     </button>
                   </div>
                   <p className="text-xs text-[#334155]">
-                    <strong className="font-semibold text-[#0F172A]">Decision:</strong> {adr.decision}
+                    <span className="font-semibold text-[#0F172A]">Decision:</span> {adr.decision}
                   </p>
                   <p className="text-xs text-[#475569]">
-                    <strong className="font-semibold text-[#0F172A]">Context:</strong> {adr.context}
-                  </p>
-                  <p className="text-xs text-[#475569]">
-                    <strong className="font-semibold text-[#0F172A]">Trade-offs:</strong> {adr.tradeoffs}
+                    <span className="font-semibold text-[#0F172A]">Trade-offs:</span> {adr.tradeoffs}
                   </p>
                   <p className="text-xs text-[#64748B] font-mono">
                     Alternatives: {adr.alternativesConsidered.join(', ')}
-                    {adr.evidenceIds.length > 0 ? ` · Evidence: ${adr.evidenceIds.join(', ')}` : ''}
+                    {adr.evidenceIds.length > 0 ? ` · ${adr.evidenceIds.join(', ')}` : ''}
                   </p>
                 </div>
               );

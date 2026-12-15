@@ -42,101 +42,95 @@ export const EvidenceTab: React.FC<EvidenceTabProps> = ({ dossier }) => {
       id="panel-evidence"
       role="tabpanel"
       aria-labelledby="tab-evidence"
-      className="space-y-6"
+      className="space-y-4"
     >
-      <section className="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search
-              className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <label htmlFor="evidence-search-input" className="sr-only">
-              Filter evidence sources
-            </label>
-            <input
-              id="evidence-search-input"
-              type="search"
-              value={evidenceSearch}
-              onChange={(e) => setEvidenceSearch(e.target.value)}
-              placeholder="Search sources, domains, findings, or supported decisions..."
-              className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-[#CBD5E1] rounded-md"
-            />
-          </div>
-
-          <div
-            role="group"
-            aria-label="Filter by source category"
-            className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-md overflow-x-auto"
-          >
-            {(['All', ...SOURCE_TYPES] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setSourceFilter(type)}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                  sourceFilter === type
-                    ? 'bg-white text-[#0F172A] shadow-xs'
-                    : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search
+            className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <label htmlFor="evidence-search-input" className="sr-only">
+            Filter evidence sources
+          </label>
+          <input
+            id="evidence-search-input"
+            type="search"
+            value={evidenceSearch}
+            onChange={(e) => setEvidenceSearch(e.target.value)}
+            placeholder="Filter sources, domains, or findings..."
+            className="w-full pl-9 pr-3 py-1.5 text-sm bg-white border border-[#CBD5E1] rounded-md"
+          />
         </div>
 
-        <div className="pt-2 border-t border-[#E2E8F0] text-xs text-[#475569] flex flex-wrap items-center justify-between gap-2">
-          <span>
-            Reflection Summary: {dossier.reflectionNotes.followUpRationale}
-          </span>
-          <span className="font-mono tabular-nums">
-            Showing {filteredEvidence.length} of {dossier.evidenceLedger.length} sources
-          </span>
+        <div
+          role="group"
+          aria-label="Filter by source category"
+          className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-md overflow-x-auto"
+        >
+          {(['All', ...SOURCE_TYPES] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setSourceFilter(type)}
+              className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                sourceFilter === type
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              {type}
+            </button>
+          ))}
         </div>
-      </section>
+      </div>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+      <p className="text-xs text-[#64748B] flex flex-wrap items-center justify-between gap-2">
+        <span>{dossier.reflectionNotes.followUpRationale}</span>
+        <span className="font-mono tabular-nums shrink-0">
+          {filteredEvidence.length}/{dossier.evidenceLedger.length} sources
+        </span>
+      </p>
+
+      <section className="border border-[#E2E8F0] rounded-lg overflow-hidden">
         {filteredEvidence.length === 0 ? (
-          <div className="p-8 text-center space-y-2">
-            <p className="text-sm font-medium text-[#0F172A]">No matching evidence records</p>
-            <p className="text-xs text-[#475569]">
-              Adjust your search query or category filter to view all verified sources.
-            </p>
+          <div className="p-8 text-center space-y-1">
+            <p className="text-sm font-medium text-[#0F172A]">No matching sources</p>
+            <p className="text-xs text-[#64748B]">Clear your search or category filter to view all sources.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#475569]">
-                  <th className="py-3 px-4">ID & Source</th>
-                  <th className="py-3 px-4">Finding</th>
-                  <th className="py-3 px-4">Supported Decision</th>
-                  <th className="py-3 px-4 text-right">Reference</th>
+                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#64748B]">
+                  <th className="py-2.5 px-4">Source</th>
+                  <th className="py-2.5 px-4">Finding</th>
+                  <th className="py-2.5 px-4">Supported Decision</th>
+                  <th className="py-2.5 px-4 text-right">Link</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredEvidence.map((item) => (
                   <tr key={item.id} className="align-top hover:bg-[#F8FAFC]/60">
-                    <td className="py-4 px-4 min-w-[220px] space-y-1">
+                    <td className="py-3 px-4 min-w-[200px] space-y-0.5">
                       <div className="text-xs font-mono text-[#1D4ED8] font-medium">
                         {item.id} · {item.sourceType}
                       </div>
-                      <div className="font-medium text-[#0F172A] leading-snug">{item.title}</div>
-                      <div className="text-xs text-[#475569]">
+                      <div className="text-sm font-medium text-[#0F172A] leading-snug">{item.title}</div>
+                      <div className="text-xs text-[#64748B]">
                         {item.domain} · {item.retrievedAt.slice(0, 10)}
                       </div>
                       {item.flagNote && (
-                        <div className="text-xs text-[#B45309] pt-1">{item.flagNote}</div>
+                        <div className="text-xs text-[#B45309] pt-0.5">{item.flagNote}</div>
                       )}
                     </td>
-                    <td className="py-4 px-4 text-[#334155] leading-relaxed max-w-md">
+                    <td className="py-3 px-4 text-xs text-[#334155] leading-relaxed max-w-md">
                       {item.finding}
                     </td>
-                    <td className="py-4 px-4 text-[#475569] leading-relaxed max-w-xs">
+                    <td className="py-3 px-4 text-xs text-[#475569] leading-relaxed max-w-xs">
                       {item.supportedDecision}
                     </td>
-                    <td className="py-4 px-4 text-right whitespace-nowrap">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       {isSafeExternalUrl(item.url) ? (
                         <a
                           href={item.url}
@@ -148,7 +142,7 @@ export const EvidenceTab: React.FC<EvidenceTabProps> = ({ dossier }) => {
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </a>
                       ) : (
-                        <span className="text-xs text-[#B91C1C]">Invalid URL blocked</span>
+                        <span className="text-xs text-[#B91C1C]">Blocked</span>
                       )}
                     </td>
                   </tr>

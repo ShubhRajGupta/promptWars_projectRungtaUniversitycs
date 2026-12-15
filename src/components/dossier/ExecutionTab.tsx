@@ -79,58 +79,55 @@ export const ExecutionTab: React.FC<ExecutionTabProps> = ({
       id="panel-execution"
       role="tabpanel"
       aria-labelledby="tab-execution"
-      className="space-y-6"
+      className="space-y-8"
     >
-      <section className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-3">
-        <h2 className="text-base font-semibold text-[#0F172A]">Critical Path Sequence</h2>
-        <ol className="space-y-2 text-sm text-[#0F172A]">
-          {dossier.executionPlan.criticalPath.map((step, idx) => (
-            <li key={idx} className="flex items-baseline gap-3">
-              <span className="text-xs font-mono tabular-nums font-semibold text-[#1D4ED8]">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-[#0F172A]">Critical Path</h2>
+          <ol className="space-y-2 text-sm text-[#0F172A]">
+            {dossier.executionPlan.criticalPath.map((step, idx) => (
+              <li key={idx} className="flex items-baseline gap-2.5">
+                <span className="text-xs font-mono tabular-nums font-semibold text-[#1D4ED8]">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 className="text-sm font-semibold text-[#0F172A]">Milestones</h2>
-        </div>
-        <div className="divide-y divide-[#E2E8F0]">
-          {dossier.executionPlan.milestones.map((m) => (
-            <div key={m.id} className="p-5 grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4">
-              <div className="space-y-0.5">
-                <div className="text-xs font-mono font-semibold text-[#1D4ED8]">{m.id}</div>
-                <div className="text-sm font-semibold text-[#0F172A]">{m.name}</div>
-                <div className="text-xs text-[#475569]">{m.window}</div>
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-[#0F172A]">Milestones</h2>
+          <div className="divide-y divide-[#E2E8F0] border-t border-b border-[#E2E8F0]">
+            {dossier.executionPlan.milestones.map((m) => (
+              <div key={m.id} className="py-3 space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-medium text-[#0F172A]">
+                    <span className="font-mono text-xs text-[#1D4ED8] mr-2">{m.id}</span>
+                    {m.name}
+                  </span>
+                  <span className="text-xs font-mono text-[#64748B]">{m.window}</span>
+                </div>
+                <p className="text-xs text-[#475569]">{m.objective}</p>
               </div>
-              <div className="space-y-1.5">
-                <p className="text-sm text-[#334155]">{m.objective}</p>
-                <p className="text-xs text-[#475569]">
-                  Deliverables: {m.deliverables.join(' · ')}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      </div>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
-        <div className="px-6 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-[#0F172A]">Prioritized Implementation Backlog</h2>
-          <div className="flex flex-wrap items-center gap-3">
+      <section className="space-y-3 pt-6 border-t border-[#E2E8F0]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-[#0F172A]">Implementation Backlog</h2>
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleExportBacklogCsv}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] rounded-md transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              Export Backlog CSV
+              Export CSV
             </button>
-            <div role="group" aria-label="Filter tasks by priority" className="flex items-center gap-1 p-1 bg-[#E2E8F0]/60 rounded-md">
+            <div role="group" aria-label="Filter tasks by priority" className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-md">
               {(['All', 'P0', 'P1', 'P2'] as const).map((p) => (
                 <button
                   key={p}
@@ -138,7 +135,7 @@ export const ExecutionTab: React.FC<ExecutionTabProps> = ({
                   onClick={() => setTaskPriorityFilter(p)}
                   className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                     taskPriorityFilter === p
-                      ? 'bg-white text-[#0F172A] shadow-xs'
+                      ? 'bg-white text-[#0F172A] shadow-2xs'
                       : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
@@ -149,34 +146,32 @@ export const ExecutionTab: React.FC<ExecutionTabProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-xs font-medium text-[#475569]">
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#64748B]">
                 <th className="py-2.5 px-4">ID</th>
-                <th className="py-2.5 px-4">Task & Acceptance Criteria</th>
-                <th className="py-2.5 px-4">Priority / Size</th>
+                <th className="py-2.5 px-4">Task & Acceptance</th>
+                <th className="py-2.5 px-4">Priority</th>
                 <th className="py-2.5 px-4">Owner</th>
-                <th className="py-2.5 px-4">Progress Status</th>
-                <th className="py-2.5 px-4">Depends On</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4">Deps</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {filteredTasks.map((task) => {
                 const currentStatus = approvals.taskStatuses?.[task.id] || 'planned';
                 return (
-                  <tr key={task.id} className="align-top">
-                    <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
+                  <tr key={task.id} className="align-top hover:bg-[#F8FAFC]/60">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
                       {task.id}
-                      <div className="text-[#64748B] font-normal">{task.milestoneId}</div>
+                      <div className="text-[#94A3B8] font-normal">{task.milestoneId}</div>
                     </td>
-                    <td className="py-3.5 px-4 space-y-1">
-                      <div className="font-medium text-[#0F172A]">{task.title}</div>
-                      <div className="text-xs text-[#475569]">
-                        Acceptance: {task.acceptanceCriteria}
-                      </div>
+                    <td className="py-3 px-4 space-y-0.5">
+                      <div className="text-sm font-medium text-[#0F172A]">{task.title}</div>
+                      <div className="text-xs text-[#64748B]">{task.acceptanceCriteria}</div>
                     </td>
-                    <td className="py-3.5 px-4 text-xs font-mono whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs font-mono whitespace-nowrap">
                       <span
                         className={
                           task.priority === 'P0'
@@ -186,12 +181,12 @@ export const ExecutionTab: React.FC<ExecutionTabProps> = ({
                       >
                         {task.priority}
                       </span>
-                      <span className="text-[#64748B]"> / {task.complexity}</span>
+                      <span className="text-[#94A3B8]"> / {task.complexity}</span>
                     </td>
-                    <td className="py-3.5 px-4 text-xs text-[#334155] whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs text-[#334155] whitespace-nowrap">
                       {task.ownerRole}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-3 px-4 whitespace-nowrap">
                       <label htmlFor={`task-status-${task.id}`} className="sr-only">
                         Status for {task.id}
                       </label>
@@ -216,8 +211,8 @@ export const ExecutionTab: React.FC<ExecutionTabProps> = ({
                         ))}
                       </select>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[#475569] whitespace-nowrap">
-                      {task.dependencies.length > 0 ? task.dependencies.join(', ') : 'None'}
+                    <td className="py-3 px-4 font-mono text-xs text-[#64748B] whitespace-nowrap">
+                      {task.dependencies.length > 0 ? task.dependencies.join(', ') : '—'}
                     </td>
                   </tr>
                 );

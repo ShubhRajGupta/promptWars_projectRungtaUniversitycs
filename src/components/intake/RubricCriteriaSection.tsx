@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   DEFAULT_HACK2SKILL_RUBRIC,
   RUBRIC_SOURCE_TYPES,
@@ -33,6 +33,7 @@ export const RubricCriteriaSection: React.FC<RubricCriteriaSectionProps> = ({
   onChangeSourceNote,
   onError,
 }) => {
+  const [expanded, setExpanded] = useState(Boolean(error));
   const [newCriterionName, setNewCriterionName] = useState('');
   const [newCriterionDesc, setNewCriterionDesc] = useState('');
   const [newCriterionSource, setNewCriterionSource] = useState<RubricSourceType>('user_provided');
@@ -57,7 +58,7 @@ export const RubricCriteriaSection: React.FC<RubricCriteriaSectionProps> = ({
         .replace(/^-|-$/g, '')
         .slice(0, 40) || `criterion-${rubricCriteria.length + 1}`;
 
-    const nextCriteria: RubricCriterionInput[] = [
+    onChangeCriteria([
       ...rubricCriteria,
       {
         id,
@@ -67,8 +68,7 @@ export const RubricCriteriaSection: React.FC<RubricCriteriaSectionProps> = ({
         sourceType: newCriterionSource,
         helperText: '',
       },
-    ];
-    onChangeCriteria(nextCriteria);
+    ]);
     setNewCriterionName('');
     setNewCriterionDesc('');
   };
@@ -101,160 +101,175 @@ export const RubricCriteriaSection: React.FC<RubricCriteriaSectionProps> = ({
   };
 
   return (
-    <section
-      aria-labelledby="intake-rubric-heading"
-      className="bg-white border border-[#E2E8F0] rounded-lg p-6 space-y-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <h2 id="intake-rubric-heading" className="text-base font-semibold text-[#0F172A]">
-            03. Judging Rubric Criteria & Provenance ({rubricCriteria.length})
-          </h2>
-          <p className="text-xs text-[#475569]">
-            Pre-populated with six engineering quality targets. Paste official event criteria verbatim or edit manually — official scoring weights are never invented.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPasteModeOpen((v) => !v)}
-            className="px-3 py-1.5 text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-md transition-colors whitespace-nowrap"
-          >
-            {pasteModeOpen ? 'Close Importer' : 'Paste Official Rubric'}
-          </button>
-          <button
-            type="button"
-            onClick={handleResetRubric}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] rounded-md transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Reset Defaults
-          </button>
-        </div>
-      </div>
+    <section aria-labelledby="intake-rubric-heading" className="border-t border-[#E2E8F0] pt-4">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className="w-full flex items-center justify-between py-1 text-left"
+      >
+        <span id="intake-rubric-heading" className="text-sm font-semibold text-[#0F172A]">
+          Judging Rubric
+          <span className="ml-2 text-xs font-normal text-[#64748B] font-mono tabular-nums">
+            {rubricCriteria.length} criteria · Customize or paste
+          </span>
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 text-[#64748B] transition-transform ${expanded ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1">
-          <label htmlFor="brief-rubric-scale" className="block text-xs font-medium text-[#475569]">
-            Evaluation Scale Label (Configurable — Never Assumed)
-          </label>
-          <input
-            id="brief-rubric-scale"
-            type="text"
-            maxLength={80}
-            value={rubricScaleLabel}
-            onChange={(e) => onChangeScaleLabel(e.target.value)}
-            placeholder="e.g., Qualitative Readiness (Unweighted), 1–10 per criterion, Pass/Fail"
-            className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="brief-rubric-source" className="block text-xs font-medium text-[#475569]">
-            Provenance for Imported / Added Criteria
-          </label>
-          <select
-            id="brief-rubric-source"
-            value={newCriterionSource}
-            onChange={(e) => setNewCriterionSource(e.target.value as RubricSourceType)}
-            className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md"
-          >
-            {RUBRIC_SOURCE_TYPES.map((st) => (
-              <option key={st} value={st}>
-                {SOURCE_LABELS[st]}
-              </option>
+      {expanded && (
+        <div className="animate-view-enter pt-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[#64748B]">
+              Pre-filled with default quality targets. Paste official criteria or edit below.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPasteModeOpen((v) => !v)}
+                className="px-2.5 py-1 text-xs font-medium text-[#1D4ED8] hover:text-[#1E40AF] border border-[#BFDBFE] bg-[#EFF6FF] rounded-md transition-colors whitespace-nowrap"
+              >
+                {pasteModeOpen ? 'Close Importer' : 'Paste Official Rubric'}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetRubric}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#475569] hover:text-[#0F172A] border border-[#E2E8F0] rounded-md transition-colors whitespace-nowrap"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label htmlFor="brief-rubric-scale" className="block text-xs font-medium text-[#475569]">
+                Evaluation Scale Label
+              </label>
+              <input
+                id="brief-rubric-scale"
+                type="text"
+                maxLength={80}
+                value={rubricScaleLabel}
+                onChange={(e) => onChangeScaleLabel(e.target.value)}
+                placeholder="e.g., Qualitative Readiness (Unweighted)"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="brief-rubric-source" className="block text-xs font-medium text-[#475569]">
+                Criteria Source
+              </label>
+              <select
+                id="brief-rubric-source"
+                value={newCriterionSource}
+                onChange={(e) => setNewCriterionSource(e.target.value as RubricSourceType)}
+                className="w-full px-3 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-md"
+              >
+                {RUBRIC_SOURCE_TYPES.map((st) => (
+                  <option key={st} value={st}>
+                    {SOURCE_LABELS[st]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {pasteModeOpen && (
+            <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md space-y-2.5">
+              <label htmlFor="paste-rubric-textarea" className="block text-xs font-medium text-[#0F172A]">
+                One criterion per line (Name: Description)
+              </label>
+              <textarea
+                id="paste-rubric-textarea"
+                rows={3}
+                value={pastedRubricText}
+                onChange={(e) => setPastedRubricText(e.target.value)}
+                placeholder={'Impact: Solves a concrete operational bottleneck\nExecution: Clean architecture and offline tests'}
+                className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md font-mono"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleImportPastedRubric}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md"
+                >
+                  Apply Pasted Criteria
+                </button>
+              </div>
+            </div>
+          )}
+
+          <ul className="divide-y divide-[#E2E8F0] border-t border-b border-[#E2E8F0]">
+            {rubricCriteria.map((criterion) => (
+              <li key={criterion.id} className="py-2.5 flex items-start justify-between gap-4">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-[#0F172A]">
+                    {criterion.name}{' '}
+                    <span className="font-normal text-[#64748B]">
+                      · {SOURCE_LABELS[criterion.sourceType || 'team_quality_target']}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#475569]">{criterion.description}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveCriterion(criterion.id)}
+                  disabled={rubricCriteria.length <= 1}
+                  aria-label={`Remove ${criterion.name} criterion`}
+                  className="p-1 text-[#94A3B8] hover:text-[#B91C1C] disabled:opacity-30 rounded transition-colors shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </li>
             ))}
-          </select>
-        </div>
-      </div>
+          </ul>
 
-      {pasteModeOpen && (
-        <div className="p-4 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md space-y-3">
-          <label htmlFor="paste-rubric-textarea" className="block text-xs font-medium text-[#0F172A]">
-            Paste criteria (one per line, e.g. &ldquo;Security: Input validation and server-only secrets&rdquo;)
-          </label>
-          <textarea
-            id="paste-rubric-textarea"
-            rows={4}
-            value={pastedRubricText}
-            onChange={(e) => setPastedRubricText(e.target.value)}
-            placeholder={'Impact & Problem Fit: Solves a real operational bottleneck\nTechnical Execution: Clean typed architecture and offline tests'}
-            className="w-full px-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded-md font-mono"
-          />
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-2.5 items-end">
+            <div className="space-y-1">
+              <label htmlFor="new-criterion-name" className="block text-xs font-medium text-[#475569]">
+                Add Criterion
+              </label>
+              <input
+                id="new-criterion-name"
+                type="text"
+                value={newCriterionName}
+                onChange={(e) => setNewCriterionName(e.target.value)}
+                placeholder="Name"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-md"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="new-criterion-desc" className="block text-xs font-medium text-[#475569]">
+                Expectation
+              </label>
+              <input
+                id="new-criterion-desc"
+                type="text"
+                value={newCriterionDesc}
+                onChange={(e) => setNewCriterionDesc(e.target.value)}
+                placeholder="What evidence or capability must be demonstrated"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-md"
+              />
+            </div>
             <button
               type="button"
-              onClick={handleImportPastedRubric}
-              className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md"
+              onClick={handleAddCriterion}
+              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium text-[#0F172A] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] rounded-md transition-colors whitespace-nowrap"
             >
-              Replace With Pasted Criteria
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              Add
             </button>
           </div>
         </div>
       )}
 
-      <ul className="divide-y divide-[#E2E8F0] border-t border-b border-[#E2E8F0]">
-        {rubricCriteria.map((criterion) => (
-          <li key={criterion.id} className="py-3 flex items-start justify-between gap-4">
-            <div className="space-y-0.5">
-              <div className="text-sm font-medium text-[#0F172A]">
-                {criterion.name}{' '}
-                <span className="text-xs font-normal text-[#475569]">
-                  · {criterion.weight} · {SOURCE_LABELS[criterion.sourceType || 'team_quality_target']}
-                </span>
-              </div>
-              <p className="text-xs text-[#475569] leading-relaxed">{criterion.description}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleRemoveCriterion(criterion.id)}
-              disabled={rubricCriteria.length <= 1}
-              aria-label={`Remove ${criterion.name} criterion`}
-              className="p-1.5 text-[#64748B] hover:text-[#B91C1C] disabled:opacity-40 rounded transition-colors shrink-0"
-            >
-              <Trash2 className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-end">
-        <div className="space-y-1">
-          <label htmlFor="new-criterion-name" className="block text-xs font-medium text-[#475569]">
-            Add Custom Criterion
-          </label>
-          <input
-            id="new-criterion-name"
-            type="text"
-            value={newCriterionName}
-            onChange={(e) => setNewCriterionName(e.target.value)}
-            placeholder="Criterion name"
-            className="w-full px-3 py-2 text-sm bg-white border border-[#CBD5E1] rounded-md"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="new-criterion-desc" className="block text-xs font-medium text-[#475569]">
-            Evaluation Expectation
-          </label>
-          <input
-            id="new-criterion-desc"
-            type="text"
-            value={newCriterionDesc}
-            onChange={(e) => setNewCriterionDesc(e.target.value)}
-            placeholder="What evidence or capability must be demonstrated"
-            className="w-full px-3 py-2 text-sm bg-white border border-[#CBD5E1] rounded-md"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={handleAddCriterion}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#0F172A] bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] rounded-md transition-colors whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          Add
-        </button>
-      </div>
       {error && (
-        <p role="alert" className="text-xs text-[#B91C1C]">
+        <p role="alert" className="pt-2 text-xs text-[#B91C1C]">
           {error}
         </p>
       )}
