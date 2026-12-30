@@ -22,7 +22,7 @@ export const DEMO_ARTIFACTS: ArtifactFile[] = [
     'Complete submission overview, architecture summary, local setup, and rubric evidence.',
     `# CareBridge Discharge Follow-Up Planner (Demo Fixture)
 
-> **Note:** This dossier is a bundled BuildPilot Demo Workspace fixture for judge evaluation. Live runs use real-time Gemini 4 Flash + Google Search grounding.
+> **Note:** This dossier is a bundled Saathi.Ai Demo Workspace fixture for judge evaluation. Live runs use real-time Gemini 4 Flash + Google Search grounding.
 
 ## Problem Statement
 District hospitals discharge chronic-care patients with paper instructions, resulting in preventable 30-day readmissions when community nurses lack structured post-discharge verification workflows.

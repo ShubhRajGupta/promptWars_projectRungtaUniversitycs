@@ -1,0 +1,247 @@
+% ============================================================================
+% End Matter — Appendix (Real Code Excerpts, Datasheets, API Contracts, Papers)
+% ============================================================================
+
+\chapter*{Appendix}
+\addcontentsline{toc}{chapter}{Appendix}
+
+% Reset counters with Appendix prefix A.* for clean cross-referencing
+\setcounter{table}{0}
+\setcounter{figure}{0}
+\renewcommand{\thetable}{A.\arabic{table}}
+\renewcommand{\thefigure}{A.\arabic{figure}}
+\renewcommand{\thelstlisting}{A.\arabic{lstlisting}}
+
+This appendix supplements the main report with authentic production source-code excerpts from \textbf{Saathi.Ai}, configuration and API contract datasheets, and an insertion placeholder for full seminar or journal papers.
+
+\section*{Appendix A: Key Production Source Code Excerpts}
+\addcontentsline{toc}{section}{Appendix A: Key Production Source Code Excerpts}
+
+Listing~\ref{lst:retry} presents the hard \texttt{Promise.race} timeout wrapper and jittered exponential backoff engine from \texttt{server/providers/geminiHelpers.ts} that prevents stalled upstream LLM calls from hanging indefinitely.
+
+\begin{lstlisting}[caption={Hard timeout racing, abort propagation, and jittered exponential backoff (\texttt{server/providers/geminiHelpers.ts}).},label={lst:retry}]
+export async function withTimeoutAndRetry<T>(
+  operation: (signal: AbortSignal, attempt: number) => Promise<T>,
+  timeoutMs: number,
+  outerSignal?: AbortSignal,
+  maxRetries = 2
+): Promise<T> {
+  let attempt = 0;
+  let lastError: unknown;
+
+  while (attempt <= maxRetries) {
+    if (outerSignal?.aborted) {
+      throw new Error('Run cancelled by user.');
+    }
+
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onOuterAbort: (() => void) | undefined;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const timeoutErr = new Error(
+          `Provider request timed out after ${timeoutMs}ms.`
+        );
+        controller.abort(timeoutErr);
+        reject(timeoutErr);
+      }, timeoutMs);
+
+      if (outerSignal) {
+        onOuterAbort = () => {
+          const cancelErr = new Error('Run cancelled by user.');
+          controller.abort(cancelErr);
+          reject(cancelErr);
+        };
+        outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+      }
+    });
+
+    try {
+      return await Promise.race([
+        operation(controller.signal, attempt),
+        timeoutPromise,
+      ]);
+    } catch (error) {
+      lastError = error;
+      if (
+        outerSignal?.aborted ||
+        !isRetryableProviderError(error) ||
+        attempt === maxRetries
+      ) {
+        throw error;
+      }
+      const backoffMs =
+        Math.min(5500, 1100 * Math.pow(1.75, attempt)) +
+        Math.floor(Math.random() * 350);
+      await abortableSleep(backoffMs, outerSignal);
+      attempt += 1;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (outerSignal && onOuterAbort) {
+        outerSignal.removeEventListener('abort', onOuterAbort);
+      }
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Provider call failed.');
+}
+\end{lstlisting}
+
+Listing~\ref{lst:qgate} shows an excerpt from \texttt{server/agent/qualityGate.ts} demonstrating deterministic URL verification and feature-to-citation integrity auditing without invoking probabilistic language models.
+
+\begin{lstlisting}[caption={Deterministic canonical URL and citation integrity checks (\texttt{server/agent/qualityGate.ts}).},label={lst:qgate}]
+// 3. Canonical HTTPS source verification
+const validUrls = dossier.evidenceLedger.filter(
+  (item) => canonicalizeUrl(item.url) !== null
+);
+const invalidUrlCount = dossier.evidenceLedger.length - validUrls.length;
+const evidenceStatus: QualityGateCheck['status'] =
+  invalidUrlCount > 0
+    ? 'Fail'
+    : dossier.evidenceLedger.length >= 2 ? 'Pass' : 'Warn';
+
+// 4. Feature-to-citation integrity
+const validEvidenceIds = new Set(
+  dossier.evidenceLedger.map((item) => item.id)
+);
+const danglingRefs: string[] = [];
+let uncitedFeatures = 0;
+
+for (const feature of dossier.solutionSpec.coreFeatures) {
+  if (feature.evidenceIds.length === 0) uncitedFeatures += 1;
+  for (const evId of feature.evidenceIds) {
+    if (!validEvidenceIds.has(evId)) {
+      danglingRefs.push(`${feature.name} -> ${evId}`);
+    }
+  }
+}
+
+const citationStatus: QualityGateCheck['status'] =
+  danglingRefs.length > 0 ? 'Fail' : uncitedFeatures === 0 ? 'Pass' : 'Warn';
+\end{lstlisting}
+
+Listing~\ref{lst:rules} excerpts the terminal run immutability rule and parent-workspace Master Gate from \texttt{firestore.rules}.
+
+\begin{lstlisting}[caption={Owner-scoped Master Gate and immutable terminal run snapshot rule (\texttt{firestore.rules}).},label={lst:rules}]
+function isPathOwner(userId) {
+  return isVerifiedUser() && request.auth.uid == userId;
+}
+
+function parentWorkspaceOwned(userId, workspaceId) {
+  return exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
+    && get(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
+       .data.ownerId == request.auth.uid;
+}
+
+// Terminal runs are immutable; only in-flight 'running' records can finalize
+allow update: if isPathOwner(userId)
+  && isValidId(workspaceId) && isValidId(runId)
+  && isValidRun(incoming(), userId, workspaceId, runId)
+  && existing().ownerId == request.auth.uid
+  && existing().status == 'running'
+  && incoming().id == existing().id
+  && incoming().workspaceId == existing().workspaceId
+  && incoming().ownerId == existing().ownerId
+  && incoming().createdAt == existing().createdAt
+  && (!('completedAt' in incoming()) || incoming().completedAt == request.time)
+  && incoming().diff(existing()).affectedKeys().hasOnly([
+    'status', 'searchQueriesExecuted', 'durationMs',
+    'stageSummaries', 'dossier', 'errorMessage', 'completedAt'
+  ])
+  && parentWorkspaceOwned(userId, workspaceId);
+\end{lstlisting}
+
+\clearpage
+\section*{Appendix B: Component Datasheet and API Contract Reference}
+\addcontentsline{toc}{section}{Appendix B: Component Datasheet and API Contract Reference}
+
+Table~\ref{tab:app-env} documents the runtime environment variables loaded by \texttt{server/core/config.ts} (corresponding to \texttt{.env.example}), their safe production defaults, and hard validation bounds. No secret values appear in this table.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Saathi.Ai environment configuration datasheet (\texttt{server/core/config.ts}).}
+  \label{tab:app-env}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{4.4cm} L{2.4cm} L{1.7cm} Y@{}}
+    \toprule
+    \textbf{Environment Variable} & \textbf{Default} & \textbf{Bounds} & \textbf{Purpose and Exposure Scope} \\
+    \midrule
+    \texttt{GEMINI\_API\_KEY} & \emph{Required (empty)} & Server only & Google GenAI secret key; never bundled into SPA. \\
+    \texttt{GEMINI\_MODEL} & \texttt{gemini-4-hydrogen} & Allowlisted & Primary model; deprecated IDs auto-replaced. \\
+    \texttt{BUILDPILOT\_MAX\_INITIAL\_SEARCHES} & \texttt{1} & 1--5 & Initial Google Search query cap per run. \\
+    \texttt{BUILDPILOT\_MAX\_FOLLOWUP\_SEARCHES} & \texttt{1} & 0--3 & Bounded follow-up search cap on pass 2. \\
+    \texttt{BUILDPILOT\_MAX\_RESEARCH\_PASSES} & \texttt{1} & 1--2 & Maximum research passes before synthesis. \\
+    \texttt{BUILDPILOT\_MAX\_CONCURRENCY} & \texttt{2} & 1--4 & Concurrent search probe ceiling. \\
+    \texttt{BUILDPILOT\_REQUEST\_TIMEOUT\_MS} & \texttt{25000} & 5k--120k & Hard per-attempt \texttt{Promise.race} timeout (ms). \\
+    \texttt{BUILDPILOT\_RATE\_LIMIT\_PER\_MIN} & \texttt{6} & 1--60 & Sliding-window per-identity request limit. \\
+    \texttt{SUBMISSION\_FREEZE} & \texttt{false} & Boolean & Disables non-critical hygiene checker on freeze. \\
+    \texttt{AUTH\_REQUIRED} & \texttt{false} & Boolean & Enforces Firebase Bearer auth on guest routes. \\
+    \texttt{PORT} & \texttt{3000} (dev) & 1--65535 & HTTP listening port (\texttt{8080} in production). \\
+    \texttt{ALLOWED\_ORIGINS} & localhost CSV & Origin list & Development CORS allowlist (same-origin prod). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Table~\ref{tab:app-api} lists the complete REST and Server-Sent Events (SSE) HTTP interface exposed by the Express 5 modular monolith.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Saathi.Ai HTTP API and Server-Sent Events endpoint contract reference.}
+  \label{tab:app-api}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}C{1.4cm} L{4.6cm} C{1.6cm} Y@{}}
+    \toprule
+    \textbf{Method} & \textbf{Route Path} & \textbf{Auth} & \textbf{Contract Summary} \\
+    \midrule
+    GET & \texttt{/healthz}, \texttt{/api/v1/health} & Public & Liveness check returning \texttt{service: 'saathi-ai'}. \\
+    GET & \texttt{/readyz} & Public & Readiness probe reporting config validity. \\
+    GET & \texttt{/api/v1/features} & Public & Active runtime feature flags snapshot. \\
+    GET & \texttt{/api/v1/demo} & Public & Static clearly labeled Demo Workspace dossier. \\
+    POST & \texttt{/api/v1/hygiene-check} & Public & Offline deterministic Markdown hygiene audit. \\
+    POST & \texttt{/api/v1/runs/stream} & Optional & Live 13-stage SSE stream with 8~s heartbeats. \\
+    POST & \texttt{/api/v1/export} & Public & Compiles allowlisted 7-file Submission Pack ZIP. \\
+    GET & \texttt{/api/v1/workspaces} & Bearer & Lists authenticated owner's saved workspaces. \\
+    POST & \texttt{/api/v1/workspaces} & Bearer & Creates workspace (idempotency-key supported). \\
+    GET & \texttt{/api/v1/workspaces/:id} & Bearer & Fetches single owner-scoped workspace record. \\
+    PATCH & \texttt{/api/v1/workspaces/:id} & Bearer & Updates brief or lifecycle fields safely. \\
+    DELETE & \texttt{/api/v1/workspaces/:id} & Bearer & Deletes workspace owned by verified UID. \\
+    POST & \texttt{/api/v1/workspaces/:id/runs} & Bearer & Executes and persists a new dossier run. \\
+    GET & \texttt{/api/v1/workspaces/:id/runs/:runId} & Bearer & Retrieves immutable terminal run snapshot. \\
+    GET & \texttt{/api/v1/workspaces/:id/export} & Bearer & Downloads ZIP pack for saved latest run. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\clearpage
+\section*{Appendix C: Full Papers Presented in Journals and Seminars}
+\addcontentsline{toc}{section}{Appendix C: Full Papers Presented in Journals and Seminars}
+
+Per the official CSVTU / RCET Minor Project Report specification, full-text copies of papers presented in peer-reviewed journals, national conferences, or departmental seminars should be appended below.
+
+\vspace{0.5cm}
+\begin{center}
+  \begin{tikzpicture}
+    \node[
+      draw=black,
+      dashed,
+      line width=0.8pt,
+      fill=gray!4,
+      minimum width=0.88\textwidth,
+      minimum height=9.5cm,
+      align=center,
+      inner sep=18pt
+    ] {
+      {\fontsize{13}{16}\selectfont\bfseries\MakeUppercase{Full Research Paper Placeholder}}\\[12pt]
+      {\normalsize Insert the complete accepted/published paper PDF associated with \textbf{Saathi.Ai}}\\[2pt]
+      {\normalsize (IEEE / Springer / UGC-Care journal or conference proceedings format).}\\[18pt]
+      {\small\textbf{Overleaf Inclusion Command:}}\\[6pt]
+      {\small\texttt{\textbackslash includepdf[pages=-,pagecommand=\{\textbackslash thispagestyle\{plain\}\}]\{papers/full\_paper\_1.pdf\}}}
+    };
+  \end{tikzpicture}
+\end{center}
+
+% Uncomment after uploading full paper PDF into papers/:
+% \clearpage
+% \includepdf[pages=-,pagecommand={\thispagestyle{plain}}]{papers/full_paper_1.pdf}

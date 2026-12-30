@@ -45,7 +45,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             onClick={onGoHome}
             className="text-[#64748B] hover:text-[#0F172A] transition-colors whitespace-nowrap shrink-0 bp-underline-slide"
           >
-            BuildPilot
+            Saathi.Ai
           </button>
           <span className="text-[#CBD5E1]" aria-hidden="true">/</span>
           <span className="font-medium text-[#0F172A] truncate">{breadcrumbLabel}</span>

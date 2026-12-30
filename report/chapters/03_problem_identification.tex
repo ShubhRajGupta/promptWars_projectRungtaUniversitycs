@@ -1,0 +1,120 @@
+% ============================================================================
+% Chapter 3: Problem Identification (Target: ~4 pages)
+% ============================================================================
+
+\chapter{Problem Identification}
+
+\section{Operational Challenges in Time-Boxed Engineering}
+Across collegiate minor projects, hackathons, and rapid proof-of-concept sprints, engineering teams operate under acute time compression and asymmetric skill profiles. A typical three-member team facing a 48-hour delivery window must transition rapidly from an abstract problem prompt to a working, deployed, tested, and documented prototype. Observational analysis of this workflow reveals four interlocking bottlenecks:
+
+\begin{itemize}
+  \item \textbf{Ambiguous Requirements Translated Too Late:} Teams jump straight into coding without explicitly enumerating hard constraints (team size, prohibited technologies, deployment limits), measurable outcomes, or high-severity risks—resulting in costly late-stage rewrites.
+  \item \textbf{Disconnected Documentation and Rubric Blind Spots:} Evaluation rubrics (covering code quality, security, efficiency, testing, accessibility, and problem alignment) are rarely traced systematically to concrete software modules and verification tests.
+  \item \textbf{Unverified Technical Assumptions:} Engineers accept outdated tutorials or hallucinated SDK snippets without verifying current official documentation, introducing subtle runtime incompatibilities (such as breaking router wildcards or deprecated model aliases).
+  \item \textbf{Last-Minute Submission Assembly:} Consolidating architecture diagrams, API contracts, task backlogs, test plans, security posture notes, and a 3-minute demonstration script manually at the end of a sprint introduces factual drift and incomplete deliverables.
+\end{itemize}
+
+\section{Root-Cause Analysis of Chatbot and Naive Agent Failures}
+When developers attempt to automate planning using general-purpose chat interfaces or naive multi-call agent scripts, five technical failure modes dominate real-world usage. Crucially, the final failure mode was directly confirmed during live engineering diagnostics of the initial Saathi.Ai prototype:
+
+\begin{enumerate}
+  \item \textbf{Non-Deterministic Output Shape:} Unstructured prose cannot reliably populate relational matrices, Mermaid diagrams, CSV backlogs, or ZIP manifests without brittle parsing hacks.
+  \item \textbf{Dangling or Fabricated Evidence Links:} Without programmatic URL canonicalization and ID cross-checking, models cite nonexistent reference IDs or unsafe URI schemes.
+  \item \textbf{Infinite or Costly Reflection Loops:} Self-critique prompts without a strict pass ceiling (\texttt{maxResearchPasses}) repeatedly issue redundant search queries chasing marginal details.
+  \item \textbf{Impractical API Fan-Out and Compound Failure Rate:} Issuing 10 to 13 sequential inference calls—each with heavy nested JSON grammar decoding and short retry windows—causes frequent timeouts, rate-limit exhaustion, and HTTP 503 crashes during normal traffic spikes.
+  \item \textbf{Silent Socket Hangs:} Invoking an SDK method without forwarding \texttt{AbortSignal} and without an outer \texttt{Promise.race} rejection timer allows stalled network sockets to hang indefinitely, locking user sessions beyond proxy timeouts.
+\end{enumerate}
+
+Figure~\ref{fig:ch3-fishbone} depicts a structured cause-and-effect breakdown grouping these underlying causes across workflow, AI inference, verification, and security dimensions.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[scale=0.92, transform shape]
+    % Spine
+    \draw[line width=1.1pt, -{Latex[length=3mm]}] (-0.3,0) -- (8.8,0);
+    \node[saathidark, anchor=west, text width=2.85cm] at (8.9,0) {Unreliable AI\\Project Planning\\Under Deadlines};
+
+    % Top branches
+    \draw[saathiarrow] (1.6,2.2) -- (3.0,0);
+    \node[saathibox, text width=3.1cm] at (1.5,2.55) {\textbf{Workflow}\\Fragmented tabs \&\\untracked rubric};
+
+    \draw[saathiarrow] (5.4,2.2) -- (6.8,0);
+    \node[saathibox, text width=3.2cm] at (5.3,2.55) {\textbf{Inference API}\\10--13 calls/run,\\503/429 \& hangs};
+
+    % Bottom branches
+    \draw[saathiarrow] (1.6,-2.2) -- (3.0,0);
+    \node[saathibox, text width=3.1cm] at (1.5,-2.55) {\textbf{Verification}\\No citation check,\\fake AI scores};
+
+    \draw[saathiarrow] (5.4,-2.2) -- (6.8,0);
+    \node[saathibox, text width=3.2cm] at (5.3,-2.55) {\textbf{Security}\\Prompt injection,\\client-side keys};
+  \end{tikzpicture}
+  \caption{Cause-and-effect diagram capturing the root operational and technical causes behind unreliable AI-assisted engineering planning.}
+  \label{fig:ch3-fishbone}
+\end{figure}
+
+\section{Stakeholder Personas}
+Three distinct user personas govern the design requirements of Saathi.Ai:
+
+\begin{itemize}
+  \item \textbf{Persona A — Student Builder / Team Lead:} Submits a hackathon or capstone brief along with team size, time budget, required/prohibited stack constraints, and evaluation criteria. Needs a fast, resilient planning run with transparent progress feedback, editable human approvals on solution alternatives and ADRs, and a ready-to-use task CSV and Markdown pack.
+  \item \textbf{Persona B — Technical Judge / Project Examiner:} Reviews architectural clarity, evidence traceability, security boundaries, and testing rigor within three minutes. Requires instant access to a clearly labeled Demo Workspace without sign-up friction, clickable canonical HTTPS references, crisp architecture diagrams, and honest readiness disclosures.
+  \item \textbf{Persona C — Repository Maintainer / Evaluator:} Clones the codebase to run automated checks in continuous integration. Requires zero-cost offline tests, strict TypeScript/ESLint enforcement, documented environment variables, and reproducible container packaging.
+\end{itemize}
+
+\section{Formal Problem Statement}
+Based on the preceding root-cause analysis and stakeholder requirements, the formal problem statement addressed by this project is defined as follows:
+
+\begin{quote}
+To design, engineer, and verify \textbf{Saathi.Ai}, a secure, single-container, evidence-grounded AI engineering-planning system that accepts a validated software project brief, resource constraints, and configurable evaluation rubric, executes a bounded and failure-resilient 13-stage agent state graph using consolidated LLM inference and live web search grounding with graceful fallback, enforces deterministic quality checks without fabricating official judging scores, and exports a synchronized 7-file submission archive while remaining completely testable offline without paid API credentials.
+\end{quote}
+
+\section{Functional Requirements}
+Table~\ref{tab:req-func} enumerates the core functional requirements (\textbf{FR-01} through \textbf{FR-10}) translated directly into verifiable subsystems across the frontend, API, agent orchestrator, and persistence layer.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Core functional requirements matrix for Saathi.Ai.}
+  \label{tab:req-func}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{1.35cm} L{2.85cm} Y C{1.5cm}@{}}
+    \toprule
+    \textbf{ID} & \textbf{Capability} & \textbf{Detailed Functional Specification} & \textbf{Priority} \\
+    \midrule
+    FR-01 & Structured Intake & Validate title, problem statement (30--4,000 chars), track, time budget (4--720h), team size (1--12), optional constraints, and 1--12 rubric criteria via Zod. & P0 \\
+    FR-02 & Rubric Provenance & Support custom scale labels, source notes, paste-to-import parsing, and provenance tags (\texttt{official\_event\_doc}, \texttt{user\_provided}, \texttt{team\_quality\_target}). & P0 \\
+    FR-03 & Bounded Agent Graph & Execute explicit 13-stage workflow with deduplicated search budgets, max 1 follow-up loop ceiling, and consolidated live LLM calls. & P0 \\
+    FR-04 & Live Grounding & Retrieve Google Search grounding chunks, canonicalize HTTPS URLs, strip tracking parameters, classify domains, and degrade transparently on quota errors. & P0 \\
+    FR-05 & Real-Time Streaming & Stream typed SSE events (\texttt{run\_started}, \texttt{stage\_started}, \texttt{evidence\_found}, \texttt{stage\_completed}, \texttt{run\_completed}, \texttt{run\_error}) with 8s keepalives and abort support. & P0 \\
+    FR-06 & Human-in-the-Loop & Persist human approval toggles for solution alternatives, ADRs, task traceability statuses, and reviewer notes separately from immutable run snapshots. & P1 \\
+    FR-07 & Quality Gate & Compute deterministic Pass/Warn/Fail checks over schema completeness, citation integrity, rubric coverage, dependencies, security, and accessibility. & P0 \\
+    FR-08 & Hygiene Checker & Inspect pasted README/submission text offline for required sections and leaked secret patterns under feature-flag and \texttt{SUBMISSION\_FREEZE} control. & P1 \\
+    FR-09 & Export Pack & Generate and stream a bounded ZIP archive containing all 7 validated Markdown artifacts plus client-side backlog CSV export. & P0 \\
+    FR-10 & Demo \& CRUD & Provide clearly labeled static Demo Workspace (0 API calls) and owner-scoped workspace CRUD with \texttt{Idempotency-Key} replay protection. & P0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Non-Functional Requirements and Constraints}
+Table~\ref{tab:req-nfr} documents the non-functional quality attributes governing security, performance, reliability, maintainability, and accessibility, along with the explicit operating constraints under which Saathi.Ai runs.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Non-functional requirements and verifiable acceptance thresholds.}
+  \label{tab:req-nfr}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{2.3cm} L{2.2cm} Y@{}}
+    \toprule
+    \textbf{Attribute} & \textbf{Target Threshold} & \textbf{Enforcement Mechanism} \\
+    \midrule
+    Latency & $\le 35\text{ s}$ live run & Consolidated 3-call synthesis pipeline, fast failover, low thinking level, SSE keepalive \\
+    Resilience & Zero infinite hangs & Hard \texttt{Promise.race} timeout, \texttt{AbortSignal} forwarding, exponential backoff, model cooldown \\
+    Security & Zero client secrets & Server-only \texttt{GEMINI\_API\_KEY}, regex redaction, Firebase Admin ID token verification, Firestore rules \\
+    Isolation & Strict per-UID & API owner filtering + Firestore \texttt{parentWorkspaceOwned()} checks returning 404 on cross-user access \\
+    Accessibility & WCAG 2.2 AA & Semantic landmarks, keyboard \texttt{ArrowLeft/ArrowRight} tabs, \texttt{role="alert"} errors, reduced motion \\
+    Testability & 100\% offline CI & Deterministic \texttt{FakeAgentProvider}, in-memory repository, Vitest + Supertest + RTL \\
+    Portability & Single container & Multi-stage non-root Docker image listening on \texttt{\$PORT} (Express 5 static serving) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In addition to these quality targets, the system observes four hard operational constraints: (1) free-tier API quotas impose strict daily ceilings (observed empirically at 20 requests/day on the default primary model during development), (2) single-container free hosting restricts rate limiters and idempotency caches to process memory, (3) external URLs displayed to end users must strictly validate to \texttt{http:} or \texttt{https:} schemes, and (4) any probabilistic AI draft must never be presented as an official competition score or clinical/legal certification.

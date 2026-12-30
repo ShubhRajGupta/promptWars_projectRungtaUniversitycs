@@ -128,7 +128,7 @@ export async function downloadSubmissionZip(
 
   const disposition = response.headers.get('content-disposition') || '';
   const match = disposition.match(/filename="([^"]+)"/i);
-  const filename = match?.[1] || 'buildpilot-submission-pack.zip';
+  const filename = match?.[1] || 'saathi-ai-submission-pack.zip';
 
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);

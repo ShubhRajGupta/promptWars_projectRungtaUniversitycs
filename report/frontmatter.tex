@@ -1,0 +1,87 @@
+% ============================================================================
+% Front Matter: Abstract (i), List of Tables (ii), List of Figures (iii),
+% List of Abbreviations (iv), and Table of Contents.
+% Cover page, Declaration, Certificate, Examiners & Acknowledgements omitted.
+% ============================================================================
+
+\pagenumbering{roman}
+
+% --- Page i: Abstract (Strictly Single-Spaced per Formatting Instructions) ---
+\setcounter{page}{1}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{singlespace}
+\noindent
+Software engineering teams operating under compressed hackathon and rapid-prototyping deadlines (typically 24 to 72 hours) face a recurring operational bottleneck: converting an ambiguous problem statement, evaluation rubric, and resource constraint sheet into a coherent, research-verified engineering plan. Conventional open-ended chatbot workflows frequently fail in this setting by generating ungrounded citations, skipping formal requirement decomposition, inventing unverified scoring estimates, entering redundant generation loops, and failing silently when upstream inference APIs encounter transient rate limits or service unavailability.
+
+This report presents \textbf{Saathi.Ai} (\emph{From Problem Statement to Evidence-Backed Execution Plan}), a single-container full-stack TypeScript modular monolith implementing an explicit, bounded 13-stage AI agent state graph. Built using React 19, Vite, Tailwind CSS v4, Express 5, Zod, Firebase Authentication, Cloud Firestore, and the Google GenAI SDK (\texttt{@google/genai}), Saathi.Ai enforces hard query budgets, URL canonicalization, prompt-injection delimiter isolation, cross-model failover between Gemini 4 Hydrogen and Gemini 3.5 Flash Lite, strict \texttt{Promise.race} and \texttt{AbortSignal} timeout enforcement, and deterministic programmatic quality gating. Every live execution streams typed Server-Sent Events (SSE) progress updates with periodic keepalive frames and compiles seven submission-ready Markdown artifacts packaged into a validated ZIP archive.
+
+During live reliability auditing, consolidating the original 10--13 sequential LLM requests down to 3 structured synthesis calls (paired with 1 bounded Google Search probe that degrades gracefully to explicit assumption labeling upon quota exhaustion) eliminated cascading HTTP 503/429 failures and completed full end-to-end blueprint generation in approximately 25.5 seconds on free-tier fallback inference. All core security, schema, orchestration, API isolation, and frontend accessibility behaviors are verified offline via 38 automated Vitest assertions across six test suites requiring zero paid API credentials.
+
+\vspace{12pt}
+\noindent\textbf{Keywords:} Bounded AI Agent, Evidence-Grounded Planning, Structured JSON Decoding, Google Search Grounding, Deterministic Quality Gate, Cloud Firestore Security Rules, Server-Sent Events, TypeScript Modular Monolith.
+\end{singlespace}
+
+% --- Page ii: List of Tables ---
+\clearpage
+\begin{singlespace}
+\addcontentsline{toc}{chapter}{List of Tables}
+\listoftables
+\end{singlespace}
+
+% --- Page iii: List of Figures ---
+\clearpage
+\begin{singlespace}
+\addcontentsline{toc}{chapter}{List of Figures}
+\listoffigures
+\end{singlespace}
+
+% --- Page iv: List of Abbreviations ---
+\clearpage
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+\begin{singlespace}
+\noindent
+\begin{tabularx}{\textwidth}{@{}L{2.9cm} Y@{}}
+\toprule
+\textbf{Abbreviation} & \textbf{Expanded Technical Term} \\
+\midrule
+ADR & Architecture Decision Record \\
+API & Application Programming Interface \\
+CI/CD & Continuous Integration / Continuous Delivery \\
+CORS & Cross-Origin Resource Sharing \\
+CSV & Comma-Separated Values \\
+CSVTU & Chhattisgarh Swami Vivekanand Technical University \\
+DOM & Document Object Model \\
+GCP & Google Cloud Platform \\
+HTTPS & Hypertext Transfer Protocol Secure \\
+IAM & Identity and Access Management \\
+JSON & JavaScript Object Notation \\
+JWT & JSON Web Token \\
+LLM & Large Language Model \\
+MVP & Minimum Viable Product \\
+OWASP & Open Worldwide Application Security Project \\
+RAG & Retrieval-Augmented Generation \\
+RBAC & Role-Based Access Control \\
+REST & Representational State Transfer \\
+SDK & Software Development Kit \\
+SPA & Single-Page Application \\
+SSE & Server-Sent Events \\
+TDD & Test-Driven Development \\
+TLS & Transport Layer Security \\
+TTL & Time to Live \\
+UID & Unique User Identifier \\
+URL & Uniform Resource Locator \\
+WCAG & Web Content Accessibility Guidelines \\
+XSS & Cross-Site Scripting \\
+ZIP & Compressed Archive File Format \\
+\bottomrule
+\end{tabularx}
+\end{singlespace}
+
+% --- Table of Contents (Placed cleanly before Chapter 1) ---
+\clearpage
+\begin{singlespace}
+\small
+\tableofcontents
+\end{singlespace}

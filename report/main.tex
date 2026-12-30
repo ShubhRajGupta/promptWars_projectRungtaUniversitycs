@@ -1,0 +1,33 @@
+% ============================================================================
+% Saathi.Ai — Minor Project Report (Master Entry File)
+% Upload the entire `report/` folder to Overleaf and set main.tex as Main File.
+% Recommended Compiler: pdfLaTeX (default). Compile twice for TOC/LOT/LOF.
+% Front page, Declaration, Certificates & Acknowledgements intentionally omitted.
+% ============================================================================
+
+\input{preamble}
+
+\begin{document}
+
+% --- Front Matter: Table of Contents, Abstract (i), Lists (ii--iv) ---
+\input{frontmatter}
+
+% --- Main Body Chapters (Arabic Page Numbers Starting at 1) ---
+\cleardoublepage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\onehalfspacing
+
+\input{chapters/01_introduction}
+\input{chapters/02_literature_review}
+\input{chapters/03_problem_identification}
+\input{chapters/04_methodology}
+\input{chapters/05_results}
+\input{chapters/06_conclusion}
+
+% --- End Matter: Annexure, Numbered Bibliography, Appendix ---
+\input{endmatter/annexure}
+\input{endmatter/bibliography}
+\input{endmatter/appendix}
+
+\end{document}

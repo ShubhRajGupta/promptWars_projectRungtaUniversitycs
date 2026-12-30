@@ -1,8 +1,8 @@
-# BuildPilot — From Problem Statement to Evidence-Backed Execution Plan
+# Saathi.Ai — From Problem Statement to Evidence-Backed Execution Plan
 
-> **Repository Description:** BuildPilot: AI engineering-planning agent turning problem statements and rubrics into cited architectures, ADRs, execution plans, and submission-ready ZIP packs.
+> **Repository Description:** Saathi.Ai: AI engineering-planning agent turning problem statements and rubrics into cited architectures, ADRs, execution plans, and submission-ready ZIP packs.
 
-BuildPilot is an AI engineering-planning agent that converts a hackathon problem statement, judging rubric, time limit, and team constraints into a research-backed engineering dossier, compared solution alternatives, Architecture Decision Records (ADRs), execution plan, deterministic quality gate, and downloadable 7-file submission pack.
+Saathi.Ai is an AI engineering-planning agent that converts a hackathon problem statement, judging rubric, time limit, and team constraints into a research-backed engineering dossier, compared solution alternatives, Architecture Decision Records (ADRs), execution plan, deterministic quality gate, and downloadable 7-file submission pack.
 
 - **Selected Hack2Skill Track**: **Build an AI Agent That Gets Things Done**
 - **Live Preview App (AI Studio Cloud Run)**: https://ais-pre-rbwi6n722butwloqhgquqv-948019497900.asia-southeast1.run.app

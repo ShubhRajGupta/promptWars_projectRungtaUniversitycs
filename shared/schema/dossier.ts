@@ -201,7 +201,7 @@ export const QualityGateCheckSchema = z.object({
 });
 
 export const QualityGateReportSchema = z.object({
-  label: z.literal('BuildPilot Readiness Check (Not Official Judging Score)'),
+  label: z.literal('Saathi.Ai Readiness Check (Not Official Judging Score)'),
   passedCount: z.number().int(),
   warningCount: z.number().int(),
   failedCount: z.number().int(),

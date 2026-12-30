@@ -410,7 +410,7 @@ export const DEMO_ENGINEERING_PLAN: Pick<
     },
   ],
   qualityGate: {
-    label: 'BuildPilot Readiness Check (Not Official Judging Score)',
+    label: 'Saathi.Ai Readiness Check (Not Official Judging Score)',
     passedCount: 7,
     warningCount: 1,
     failedCount: 0,

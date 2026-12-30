@@ -377,3 +377,22 @@ export const EXECUTION_QUALITY_RESPONSE_SCHEMA: Schema = {
   },
   required: ['executionPlan', 'qualityPlan'],
 };
+
+export const DECOMPOSE_AND_PLAN_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    decomposition: DECOMPOSE_RESPONSE_SCHEMA,
+    queries: PLANNED_QUERY_ARRAY_SCHEMA,
+  },
+  required: ['decomposition', 'queries'],
+};
+
+export const RUBRIC_AND_EXECUTION_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    rubricMatrix: RUBRIC_MATRIX_RESPONSE_SCHEMA.properties!.rubricMatrix,
+    executionPlan: EXECUTION_QUALITY_RESPONSE_SCHEMA.properties!.executionPlan,
+    qualityPlan: EXECUTION_QUALITY_RESPONSE_SCHEMA.properties!.qualityPlan,
+  },
+  required: ['rubricMatrix', 'executionPlan', 'qualityPlan'],
+};

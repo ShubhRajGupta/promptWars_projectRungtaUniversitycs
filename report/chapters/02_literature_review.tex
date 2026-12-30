@@ -1,0 +1,96 @@
+% ============================================================================
+% Chapter 2: Literature Review (Target: ~5 pages)
+% ============================================================================
+
+\chapter{Literature Review}
+
+\section{Evolution of Large Language Model Agent Architectures}
+Early deployments of generative language models inside developer tools relied on single-turn prompt-response patterns, in which a user supplied an instruction and accepted the model's unverified textual completion. While adequate for isolated code snippets or prose refinement, single-turn generation breaks down rapidly when tasked with multi-artifact engineering synthesis requiring cross-document consistency, external fact verification, and explicit constraint tracking.
+
+To overcome these limitations, Yao et al.~\cite{react2023} introduced the \emph{ReAct} (Reasoning and Acting) paradigm, interleaving natural-language reasoning traces with structured external tool invocations such as web search or database lookups. By grounding intermediate decisions in retrieved observations rather than parametric memory alone, ReAct demonstrated meaningful reductions in hallucination rates on knowledge-intensive benchmarks. Building on this insight, subsequent workflow frameworks such as \emph{LangGraph} and deterministic state-machine orchestrators recognized that unrestricted autonomous agent loops introduce severe operational hazards: unpredictable token cost, infinite self-reflection cycles, non-deterministic failure modes, and high end-to-end latency.
+
+In production software engineering, empirical practice increasingly favors \textbf{bounded workflow graphs} over fully autonomous open-ended agents~\cite{anthropic2024}. Rather than allowing a model to choose arbitrary execution paths indefinitely, bounded graphs encode explicit stage transitions in host application code (for example, validation $\rightarrow$ decomposition $\rightarrow$ search $\rightarrow$ normalization $\rightarrow$ bounded reflection $\rightarrow$ synthesis $\rightarrow$ verification). This architectural pattern preserves the generative strengths of LLMs inside well-typed nodes while transferring control-flow guarantees, loop ceilings, timeout budgets, and safety invariants back to deterministic TypeScript or Python runtime logic.
+
+\section{Retrieval-Augmented Generation and Search Grounding}
+Retrieval-Augmented Generation (RAG), formalized by Lewis et al.~\cite{rag2020}, decouples parametric language modeling from factual recall by injecting externally retrieved evidence passages into the generation context at inference time. In rapidly evolving domains such as cloud security configurations, SDK version compatibility, and web accessibility standards, static model weights quickly become stale. Grounding with live web search—such as the Google Search grounding capability exposed through the Gemini API~\cite{geminidocs}—extends RAG to current authoritative documentation without maintaining a bespoke web crawler or vector database.
+
+However, raw web search metadata alone does not guarantee trustworthy citations. Search responses may contain duplicate pages differentiated only by tracking query parameters (such as \texttt{utm\_source} or \texttt{gclid}), HTTP links to insecure origins, unsafe URI schemes (e.g., \texttt{javascript:} or \texttt{data:}), loopback addresses, or community blogs presented with the same visual weight as official W3C or cloud-vendor specifications. Consequently, robust evidence-grounded engineering systems require a dedicated \textbf{URL canonicalization and domain classification layer} between retrieval and downstream synthesis. Every claim inside the synthesized specification must link solely to validated identifiers present in the normalized ledger, eliminating fabricated inline URLs.
+
+\section{Structured Decoding and Schema-Validated Outputs}
+Integrating generative models into full-stack web applications requires machine-parseable contracts rather than free-form Markdown prose. Modern inference SDKs support constrained JSON generation through explicit response schemas (\texttt{responseSchema} paired with \texttt{responseMimeType: "application/json"})~\cite{geminidocs}. Constrained decoding dramatically reduces syntax corruption; nevertheless, field experience with free-tier and high-load inference endpoints reveals two practical caveats:
+
+\begin{enumerate}
+  \item \textbf{Grammar-Induced Decoding Overhead:} Supplying deeply nested JSON grammar schemas to constrained decoders increases server-side compilation latency and can trigger elevated HTTP 503 (\texttt{UNAVAILABLE}) rates during demand spikes. Lightweight prompt-guided JSON output paired with strict client-side schema validation and deterministic normalization frequently delivers substantially lower latency and higher completion reliability.
+  \item \textbf{Boundary Overflows and Missing Optional Keys:} Even syntactically valid JSON objects occasionally exceed arbitrary string-length limits, wrap payloads inside Markdown code fences, emit inconsistent casing on enum fields, or reference stale identifiers. Runtime schema validation libraries such as Zod~\cite{zoddocs} provide a principled type-safe barrier between untrusted LLM output and strongly typed application state—allowing bounded clamping, safe defaults, and explicit error recovery without crashing downstream UI components.
+\end{enumerate}
+
+\section{AI Reliability, Timeout Control, and Multi-Model Failover}
+Distributed systems literature has long emphasized defensive resilience against partial network failures, cascading retries, and tail-latency amplification~\cite{ddia2017, google_sre}. In particular, calling multiple sequential cloud APIs compounds failure probability rapidly. If a workflow executes $N$ independent sequential requests and each request succeeds with probability $p$, the overall workflow success probability follows $p^N$. Under even moderate transient unavailability ($p = 0.90$), a 12-call pipeline succeeds less than 29\% of the time.
+
+Standard production remedies—exponential backoff with random jitter, strict abort-signal propagation, hard outer timeout envelopes (\texttt{Promise.race}), per-user sliding-window rate limiting, and circuit-breaker cooldowns that route failing primary requests toward a fast secondary model—are therefore essential to practical LLM applications. Crucially, failover must switch between \emph{genuine, authorized inference models} (such as falling back from Gemini 4 Hydrogen to the lightweight Gemini 3.5 Flash Lite tier) rather than silently returning fabricated fixture data, ensuring honest provenance of generated results.
+
+\section{Security, Prompt Injection, and Access Control}
+As LLM applications ingest arbitrary user text alongside external web snippets, prompt injection has emerged as the premier vulnerability class identified in the OWASP Top 10 for Large Language Model Applications~\cite{owasp_llm}. Untrusted problem descriptions or retrieved web passages may embed adversarial directives attempting to override system roles, exfiltrate server environment variables, inject executable HTML/SVG payloads, or generate malicious hyperlinks.
+
+Defense-in-depth combines multiple independent controls:
+\begin{itemize}
+  \item \textbf{Structural Data Delimiters:} Wrapping untrusted user inputs and web snippets in explicit XML-style boundary tags (such as \texttt{<untrusted\_brief>} and \texttt{<untrusted\_web\_evidence>}) with stripped control characters and bounded lengths.
+  \item \textbf{Zero Secret Exposure and Redaction:} Retaining inference API keys strictly in server-side environment secrets, forbidding browser-side SDK usage, and applying regular-expression secret redaction to structured logs and client-facing error payloads.
+  \item \textbf{Strict Identity and Owner Isolation:} Verifying cryptographically signed Firebase ID tokens on the backend API via \texttt{firebase-admin/auth} while independently enforcing owner-scoped document access rules inside Cloud Firestore~\cite{firebasedocs}.
+  \item \textbf{Safe Rendering:} Rendering Markdown, external hyperlinks, and Mermaid architecture diagrams in strict safe mode (\texttt{securityLevel: "strict"}) without unsafe raw HTML injection.
+\end{itemize}
+
+\section{Comparative Survey of Existing Approaches}
+Table~\ref{tab:lit-comparison} compares representative planning and documentation workflows across seven engineering dimensions directly relevant to time-boxed software projects. As the table illustrates, existing tools typically optimize for isolated writing or conversational brainstorming while omitting bounded search governance, deterministic quality gating, or owner-scoped submission packaging.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparative analysis of existing project-planning approaches versus Saathi.Ai.}
+  \label{tab:lit-comparison}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{2.55cm} C{1.35cm} C{1.5cm} C{1.45cm} C{1.45cm} C{1.5cm} Y@{}}
+    \toprule
+    \textbf{Approach / Paradigm} & \textbf{Live Grounding} & \textbf{Bounded Loop} & \textbf{Schema Validated} & \textbf{Rubric Trace.} & \textbf{Quality Gate} & \textbf{Primary Limitation} \\
+    \midrule
+    Manual Tabs \& Spreadsheets & Manual & N/A & No & Partial & Manual & Severe fragmentation under 24--72h deadlines \\
+    Generic LLM Chatbot & Optional & Unbounded & No & Ad-hoc & No & Hallucinated links, no schema or audit trail \\
+    Autonomous ReAct Agent~\cite{react2023} & Yes & Often Unbounded & Partial & No & Self-Eval Only & Runaway loops, high latency, 503 fragility \\
+    Static Template Generators & No & N/A & Fixed & Manual & No & Generic boilerplate, ignores brief nuances \\
+    RAG Docs Assistants~\cite{rag2020} & Corpus Only & Single Pass & Rare & No & No & Stale corpus, lacks task/ADR synthesis \\
+    \textbf{Saathi.Ai (Proposed)} & \textbf{Yes + Fallback} & \textbf{Hard Cap ($\le 2$)} & \textbf{Zod Strict} & \textbf{Native Matrix} & \textbf{Programmatic} & \textbf{Single-instance limits; free-tier quota} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Table~\ref{tab:lit-standards} further maps foundational technical standards and security references surveyed during the design of Saathi.Ai directly to the architectural subsystem each standard governs.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Key technical standards and documentation sources informing Saathi.Ai design.}
+  \label{tab:lit-standards}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{3.2cm} L{2.4cm} Y@{}}
+    \toprule
+    \textbf{Standard / Specification} & \textbf{Issuing Authority} & \textbf{Application Inside Saathi.Ai} \\
+    \midrule
+    OWASP Top 10 for LLM Apps~\cite{owasp_llm} & OWASP Foundation & Untrusted data delimiters, no code execution, output sanitization, secret redaction \\
+    WCAG 2.2 Level AA~\cite{wcag22} & W3C & Semantic landmarks, keyboard tablist navigation, focus visibility, contrast, reduced motion \\
+    RFC 8446 / HTTPS URLs & IETF & Canonical HTTPS link enforcement and tracking parameter stripping in evidence ledger \\
+    Server-Sent Events (HTML Living Standard) & WHATWG & Typed unidirectional SSE stream with 8-second keepalive heartbeat frames \\
+    Firebase Auth \& Firestore Rules~\cite{firebasedocs} & Google / Firebase & Verified Bearer ID tokens, email verification checks, immutable completed runs \\
+    Google Cloud Run Best Practices~\cite{cloudrun} & Google Cloud & Single non-root container, \texttt{\$PORT} binding, health/readiness probes, trust proxy \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Summary of Research and Engineering Gap}
+Synthesizing the reviewed literature reveals a clear practical gap between academic agent prototypes and reliable developer planning tools:
+
+\begin{enumerate}
+  \item \textbf{Control-Flow Rigor:} Existing conversational tools lack explicit typed state graphs that separate requirement parsing, evidence normalization, synthesis, and deterministic verification.
+  \item \textbf{Practical Cloud Resilience:} Most academic demos assume infinite API availability and omit hard timeout racing, consolidated request budgets, cooldown circuit breakers, and authorized fallback models required to succeed on constrained tiers.
+  \item \textbf{Honest Evaluation Framing:} AI planning tools routinely blur probabilistic model guesses with verified engineering readiness. A credible system must run programmatic checks over structural integrity (citations, rubric coverage, task dependencies) and explicitly label outputs as internal readiness checks rather than official scores.
+  \item \textbf{Credential-Free Verifiability:} Academic and hackathon reviewers frequently lack paid API keys. Few existing LLM agent systems ship a deterministic offline provider, static Demo Workspace, and comprehensive unit/integration test suite alongside live cloud inference.
+\end{enumerate}
+
+Saathi.Ai is architected specifically to close these four gaps inside a maintainable, single-container TypeScript codebase.

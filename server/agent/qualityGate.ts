@@ -221,7 +221,7 @@ export function runDeterministicQualityGate(dossier: DossierBeforeGate): Quality
   const failedCount = checks.filter((c) => c.status === 'Fail').length;
 
   return {
-    label: 'BuildPilot Readiness Check (Not Official Judging Score)',
+    label: 'Saathi.Ai Readiness Check (Not Official Judging Score)',
     passedCount,
     warningCount,
     failedCount,

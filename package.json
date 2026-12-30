@@ -1,9 +1,9 @@
 {
-  "name": "buildpilot",
+  "name": "saathi-ai",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "BuildPilot — From Problem Statement to Evidence-Backed Execution Plan",
+  "description": "Saathi.Ai — From Problem Statement to Evidence-Backed Execution Plan",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",

@@ -50,6 +50,7 @@ export function createApiApp(deps: ApiAppDependencies): express.Express {
   const secretsToRedact = config.geminiApiKey ? [config.geminiApiKey] : [];
 
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(createSecurityAndCorsMiddleware(config));
   app.use('/api/v1', enforceJsonContentType);
   app.use('/api/v1', express.json({ limit: '512kb' }));

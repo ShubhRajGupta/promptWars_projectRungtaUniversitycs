@@ -119,7 +119,7 @@ describe('BuildPilot frontend accessibility and interaction tests', () => {
     // Quality gate explicitly states it is NOT an official judging score
     await user.click(screen.getByRole('tab', { name: /Quality Gate & Rubric/i }));
     expect(
-      screen.getByText(/BuildPilot Readiness Check \(Not Official Judging Score\)/i)
+      screen.getByText(/Saathi\.Ai Readiness Check \(Not Official Judging Score\)/i)
     ).toBeInTheDocument();
   });
 

@@ -1,0 +1,349 @@
+% ============================================================================
+% Chapter 4: Methodology (Target: ~10 pages)
+% Preserves exact PDF Table of Contents nesting:
+%   4.1 -> 4.1.1 -> 4.1.1.1
+%   4.2 -> 4.2.1, 4.2.2 -> 4.2.2.1
+%   4.3, 4.4
+% ============================================================================
+
+\chapter{Methodology}
+
+This chapter presents the complete software engineering, agent orchestration, cloud resilience, security governance, and user-interface methodology implemented in \textbf{Saathi.Ai}. Every architectural choice favors deterministic invariants over unverified model behavior, strict type contracts over ad-hoc JSON parsing, and practical reliability over theoretical complexity.
+
+\section{System Architecture and Modular Monolith Design}
+\label{sec:arch}
+Rather than splitting a 48-hour-scale planning platform into distributed microservices connected over message queues, Saathi.Ai employs a \textbf{single-container modular monolith}. In production, a single Node.js 22 / Express 5 process serves the compiled React 19 single-page application (SPA) at \texttt{/} alongside versioned \texttt{/api/v1/*} endpoints from the same origin, eliminating cross-origin deployment drift, reducing cold-start latency, and lowering hosting overhead to zero on free-tier container platforms. Internally, strict directory boundaries separate shared Zod schemas, server runtime configuration, provider abstractions, agent orchestration, HTTP routing, export services, and frontend UI components.
+
+Figure~\ref{fig:ch4-arch} illustrates the four architectural strata and the explicit trust boundaries separating the user browser, Express API gateway, Google Gemini inference layer, and Cloud Firestore.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.6cm]
+    % Browser Zone
+    \node[saathibox, text width=3.1cm] (ui) {\textbf{React 19 Studio}\\Intake, SSE Timeline,\\7-Tab Dossier, Mermaid};
+    % API Zone
+    \node[saathigray, right=1.1cm of ui, text width=3.2cm] (api) {\textbf{Express 5 API}\\CORS, JSON Limit,\\Trust Proxy, Zod};
+    \node[saathibox, below=0.55cm of api, text width=3.2cm] (sec) {\textbf{Security Guards}\\Token Verifier, Rate\\Limiter, Redaction};
+    % Agent & Provider Zone
+    \node[saathidark, right=1.1cm of api, text width=3.2cm] (orch) {\textbf{13-Stage Engine}\\Orchestrator, Evidence\\Norm., Quality Gate};
+    \node[saathibox, below=0.55cm of orch, text width=3.2cm] (prov) {\textbf{Agent Provider}\\Gemini Live / Fallback\\or FakeAgentProvider};
+    % External Services
+    \node[saathidb, below=0.65cm of ui, minimum width=2.9cm] (fs) {Cloud Firestore\\(Owner Rules)};
+    \node[saathibox, below=0.65cm of prov, text width=3.2cm] (gem) {\textbf{Google GenAI API}\\Gemini 4 Hydrogen /\\3.5 Flash Lite + Search};
+    \node[saathibox, above=0.55cm of orch, text width=3.2cm] (zip) {\textbf{Artifact Exporter}\\7 Markdown Files +\\Bounded JSZip};
+
+    % Dashed Trust Boundary
+    \draw[dashed, line width=0.55pt, color=black]
+      ($(api.north west)+(-0.3,0.9)$) rectangle ($(prov.south east)+(0.3,-0.3)$);
+    \node[font=\tiny\bfseries, anchor=north west] at ($(api.north west)+(-0.22,0.84)$) {TRUSTED SERVER BOUNDARY (SECRETS ISOLATED)};
+
+    \draw[saathiarrow] (ui) -- node[above, font=\tiny]{HTTPS/SSE} (api);
+    \draw[saathiarrow] (api) -- (sec);
+    \draw[saathiarrow] (api) -- (orch);
+    \draw[saathiarrow] (orch) -- (prov);
+    \draw[saathiarrow] (prov) -- node[right, font=\tiny]{API Key} (gem);
+    \draw[saathiarrow] (orch) -- (zip);
+    \draw[saathidash] (ui) -- node[left, font=\tiny]{Auth UID} (fs);
+  \end{tikzpicture}
+  \caption{Single-container modular monolith architecture of Saathi.Ai illustrating the trusted server boundary and external cloud integrations.}
+  \label{fig:ch4-arch}
+\end{figure}
+
+\subsection{Layer Responsibilities and Technology Stack}
+Each layer interacts exclusively through exported TypeScript interfaces and shared Zod contracts so that backend route handlers, agent stages, frontend forms, and offline tests validate identical data shapes. Table~\ref{tab:ch4-layers} summarizes the core responsibilities and principal technologies across the monolith.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Architectural layer responsibilities and primary modules in Saathi.Ai.}
+  \label{tab:ch4-layers}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{2.5cm} L{3.3cm} Y@{}}
+    \toprule
+    \textbf{Layer} & \textbf{Key Modules} & \textbf{Core Responsibilities} \\
+    \midrule
+    Presentation (SPA) & \texttt{src/App.tsx}, \texttt{IntakeForm}, \texttt{DossierView}, \texttt{LiveRunTimeline} & Structured brief intake, real-time SSE timeline rendering, keyboard-accessible 7-tab dossier, Mermaid SVG visualization, CSV export, and clearly labeled Demo Mode. \\
+    Shared Contracts & \texttt{shared/schema/*.ts}, \texttt{hygieneChecker.ts}, \texttt{demoFixture.ts} & Canonical Zod schemas (\texttt{SCHEMA\_VERSION = 1}), 13 stage metadata descriptors, offline README hygiene scanner, and static judge fixture. \\
+    API \& Middleware & \texttt{server.ts}, \texttt{server/api/app.ts}, \texttt{middleware.ts}, \texttt{routes/*.ts} & Express 5 static SPA mounting, \texttt{trust proxy}, security headers, Firebase ID token verification, sliding-window rate limits, SSE keepalives, and error envelopes. \\
+    Agent Engine & \texttt{orchestrator.ts}, \texttt{evidence.ts}, \texttt{qualityGate.ts} & Bounded 13-stage state graph, query deduplication, HTTPS canonicalization, domain classification, and deterministic quality checks. \\
+    Provider Boundary & \texttt{types.ts}, \texttt{geminiProvider.ts}, \texttt{geminiHelpers.ts}, \texttt{fakeProvider.ts} & Swappable \texttt{AgentProvider} interface decoupling live Gemini inference/failover from deterministic offline testing. \\
+    Persistence \& Ops & \texttt{firebase.ts}, \texttt{firestore.rules}, \texttt{Dockerfile}, \texttt{artifactService.ts} & Owner-scoped Cloud Firestore persistence with long-polling resilience, JSZip export compilation, and non-root multi-stage container build. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Express 5 Static Serving and Reverse-Proxy Compatibility}
+A critical production deployment issue arises when pairing Express 5 (which bundles \texttt{path-to-regexp} v8) with legacy Express 4 wildcard fallback routes such as \texttt{app.get('*', ...)}. Under Express 5, an unnamed bare asterisk triggers a fatal startup crash (\texttt{Missing parameter name at index 1}). To eliminate this defect cleanly while preserving client-side deep-link routing, \texttt{mountProductionStaticAssets(app, distDir)} serves static bundle files via \texttt{express.static(distDir, \{ index: false \})} and registers a method-scoped middleware that returns \texttt{index.html} strictly for \texttt{GET}/\texttt{HEAD} paths outside \texttt{/api/}.
+
+Additionally, behind managed reverse proxies such as Google Cloud Run or Render, the server sets \texttt{app.set('trust proxy', 1)}. Without proxy trust enabled, Express resolves \texttt{req.ip} to the internal load-balancer loopback address, inadvertently causing every unauthenticated guest user to share a single per-IP rate-limiting bucket.
+
+\section{Bounded 13-Stage Agent Orchestration}
+\label{sec:agent}
+Saathi.Ai replaces open-ended chat loops with a deterministic finite-stage pipeline defined in \texttt{server/agent/orchestrator.ts}. Each stage executes inside a uniform instrumentation wrapper (\texttt{executeStage}) that checks abort cancellation prior to invocation, emits \texttt{stage\_started}, records wall-clock execution duration, logs structured non-secret operational metadata, and emits \texttt{stage\_completed}. Crucially, only operational telemetry and verified source highlights are streamed to clients—private model chain-of-thought text is never exposed.
+
+Figure~\ref{fig:ch4-workflow} depicts the full 13-stage state graph including the single conditional reflection route between Stage 7 (\texttt{route\_research}) and Stage 4 (\texttt{parallel\_research}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.42cm and 0.45cm, scale=0.88, transform shape]
+    % Row 1
+    \node[saathibox, text width=2.35cm] (s1) {1. \texttt{validate\_brief}\\Zod norm.};
+    \node[saathigray, right=of s1, text width=2.55cm] (s2) {2. \texttt{decompose\_req.}\\Dims \& risks};
+    \node[saathigray, right=of s2, text width=2.35cm] (s3) {3. \texttt{plan\_research}\\Dedup queries};
+    \node[saathidark, right=of s3, text width=2.55cm] (s4) {4. \texttt{parallel\_res.}\\Search probe};
+
+    % Row 2
+    \node[saathibox, below=0.75cm of s4, text width=2.55cm] (s5) {5. \texttt{normalize\_ev.}\\HTTPS canon.};
+    \node[saathigray, left=of s5, text width=2.35cm] (s6) {6. \texttt{reflect\_ev.}\\Gap check};
+    \node[saathidecision, left=0.55cm of s6, text width=1.65cm] (s7) {7. Gap \&\\pass $< 2$?};
+    \node[saathidark, left=0.55cm of s7, text width=2.35cm] (s8) {8. \texttt{synthesize}\\Brief \& spec};
+
+    % Row 3
+    \node[saathigray, below=0.75cm of s8, text width=2.35cm] (s9) {9. \texttt{design\_arch.}\\ADRs/Mermaid};
+    \node[saathigray, right=of s9, text width=2.35cm] (s10) {10. \texttt{map\_rubric}\\Criteria matrix};
+    \node[saathigray, right=of s10, text width=2.55cm] (s11) {11. \texttt{exec\_plan}\\Tasks \& tests};
+    \node[saathibox, right=of s11, text width=2.55cm] (s12) {12. \texttt{quality\_gate}\\Determ. audit};
+
+    % Row 4
+    \node[saathidark, below=0.65cm of s12, text width=3.1cm] (s13) {13. \texttt{generate\_artifacts}\\7 Markdown Files + ZIP};
+
+    \draw[saathiarrow] (s1) -- (s2);
+    \draw[saathiarrow] (s2) -- (s3);
+    \draw[saathiarrow] (s3) -- (s4);
+    \draw[saathiarrow] (s4) -- (s5);
+    \draw[saathiarrow] (s5) -- (s6);
+    \draw[saathiarrow] (s6) -- (s7);
+    \draw[saathiarrow] (s7) -- node[above, font=\tiny]{No} (s8);
+    \draw[saathidash] (s7.north) |- ++(0,0.4) -| node[pos=0.25, above, font=\tiny]{Yes (max 1 pass)} (s4.north);
+    \draw[saathiarrow] (s8) -- (s9);
+    \draw[saathiarrow] (s9) -- (s10);
+    \draw[saathiarrow] (s10) -- (s11);
+    \draw[saathiarrow] (s11) -- (s12);
+    \draw[saathiarrow] (s12) -- (s13);
+  \end{tikzpicture}
+  \caption{Explicit bounded 13-stage agent state graph with a hard maximum of one follow-up research pass enforced at Stage 7.}
+  \label{fig:ch4-workflow}
+\end{figure}
+
+Table~\ref{tab:ch4-stages} details the inputs, primary outputs, and execution guarantees for every stage in the orchestrator.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Specification of all 13 stages in the Saathi.Ai agent orchestrator.}
+  \label{tab:ch4-stages}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}C{0.55cm} L{3.05cm} L{1.9cm} Y@{}}
+    \toprule
+    \textbf{\#} & \textbf{Stage Identifier} & \textbf{Execution Mode} & \textbf{Primary Responsibility and Safety Bound} \\
+    \midrule
+    1 & \texttt{validate\_brief} & Deterministic & Parses and enforces Zod bounds on title, brief text, team size, hours, and rubric entries. \\
+    2 & \texttt{decompose\_requirements} & Live LLM (Call 1) & Extracts dimensions, needs, constraints, metrics, unknowns, risks, \emph{and} prefetches initial search queries. \\
+    3 & \texttt{plan\_research} & Cached / Dedup & Consumes prefetched queries; normalizes whitespace/case and enforces \texttt{maxInitialSearches}. \\
+    4 & \texttt{parallel\_research} & Search Probe & Executes bounded concurrent Google Search lookups with 9s timeout and quota cooldown fallback. \\
+    5 & \texttt{normalize\_evidence} & Deterministic & Canonicalizes HTTPS URLs, strips tracking params, blocks unsafe schemes, assigns \texttt{ev-*} IDs. \\
+    6 & \texttt{reflect\_on\_evidence} & Conditional & Skips redundant LLM call when pass cap is 1 or zero web URLs returned; otherwise checks gaps. \\
+    7 & \texttt{route\_research} & Deterministic & Routes at most one bounded follow-up pass when \texttt{currentPass < hardMaxPasses} ($\le 2$). \\
+    8 & \texttt{synthesize\_solution} & Live LLM (Call 2) & Synthesizes Problem Brief, Solution Options, Core Features, \emph{and} caches full Architecture payload. \\
+    9 & \texttt{design\_architecture} & Cached & Reads pre-computed Architecture, strips Mermaid fences, filters valid \texttt{evidenceIds}. \\
+    10 & \texttt{map\_rubric} & Live LLM (Call 3) & Generates Rubric Matrix (guaranteeing 100\% criterion coverage) \emph{and} caches Execution/Quality plans. \\
+    11 & \texttt{create\_execution\_plan} & Cached & Consumes sanitized milestones, tasks (acyclic valid deps), test suites, and security controls. \\
+    12 & \texttt{quality\_gate} & Deterministic & Executes 8 programmatic Pass/Warn/Fail audits; never fabricates judging scores. \\
+    13 & \texttt{generate\_artifacts} & Deterministic & Compiles 7 submission-ready Markdown artifacts (\texttt{README.md} through \texttt{DEMO\_SCRIPT.md}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Evidence Normalization and Query Deduplication}
+Every candidate search query $q_i$ proposed by the planner undergoes canonical whitespace and case normalization before insertion into an in-memory executed-query set $\mathcal{Q}_{\text{exec}}$. Let $\eta(q)$ denote the normalized form obtained by trimming, lowercasing, and collapsing consecutive whitespace tokens. The accepted batch $\mathcal{A}$ satisfies the hard budget constraint in Equation~\eqref{eq:query-budget}:
+
+\begin{equation}
+  \mathcal{A} \subseteq \{ q_i \mid |\eta(q_i)| \ge 4 \;\land\; \eta(q_i) \notin \mathcal{Q}_{\text{exec}} \},
+  \qquad |\mathcal{A}| \le B_{\text{pass}}
+  \label{eq:query-budget}
+\end{equation}
+
+where $B_{\text{pass}}$ is bounded by \texttt{maxInitialSearches} (default $1$ in live production to preserve free-tier quota, configurable from $1$ to $5$) on pass 1 and \texttt{maxFollowUpSearches} (configurable $0$ to $3$) on pass 2.
+
+Returned grounding citations pass through \texttt{canonicalizeUrl()}, which rejects non-HTTP(S) schemes (\texttt{javascript:}, \texttt{data:}, \texttt{file:}), blocks loopback hosts (\texttt{localhost}, \texttt{127.0.0.1}), removes URL hash fragments and ten tracking parameters (\texttt{utm\_*}, \texttt{fbclid}, \texttt{gclid}, \texttt{mc\_cid}, \texttt{mc\_eid}, \texttt{ref}), normalizes trailing slashes, and strips the \texttt{www.} subdomain prefix. Each canonical domain is then mapped to one of five auditable source classifications (\texttt{Official Docs}, \texttt{Standard}, \texttt{Research}, \texttt{Vendor Blog}, or \texttt{Community}), automatically flagging \texttt{Community} sources with a \texttt{caution} advisory encouraging corroboration.
+
+Let $\mathcal{E} = \{e_1, e_2, \dots, e_m\}$ denote the final deduplicated Evidence Ledger IDs. Every citation reference array $R_f$ attached to a synthesized feature, ADR, or rubric row is sanitized via set intersection in Equation~\eqref{eq:evidence-integrity}:
+
+\begin{equation}
+  R_f^{\text{clean}} = R_f \cap \mathcal{E}
+  \label{eq:evidence-integrity}
+\end{equation}
+
+ensuring that zero dangling evidence pointers propagate from probabilistic generation into downstream artifacts, while preserving the programmatic audit check inside Stage 12 to detect any manual or mutated integrity violations.
+
+\subsection{Practical Resilience, Request Consolidation, and Model Failover}
+Diagnostic benchmarking of the initial Saathi.Ai implementation uncovered three root causes of real-world live failures—valid syntax paired with impractical runtime design:
+
+\begin{enumerate}
+  \item \textbf{Compound Failure Probability Across 10--13 Calls:} Calling separate endpoints for decomposition, query planning, 3 parallel searches, reflection, follow-up searches, solution synthesis, architecture design, rubric mapping, and execution planning resulted in $N \in [10, 13]$ network calls per submission. Modeling each request as having independent availability probability $p$, the end-to-end run success probability obeys Equation~\eqref{eq:compound-reliability}:
+\end{enumerate}
+
+\begin{equation}
+  P_{\text{run}}(N, p) = \prod_{k=1}^{N} p_k = p^{N}
+  \label{eq:compound-reliability}
+\end{equation}
+
+At $p = 0.85$ during peak cloud demand, reducing $N$ from $12$ sequential calls down to $3$ consolidated structured calls increases expected run completion probability from $0.85^{12} \approx 14.2\%$ to $0.85^{3} \approx 61.4\%$ \emph{on a single attempt alone}, and well above $98\%$ when combined with jittered retries and cross-model failover.
+
+\begin{enumerate}
+  \setcounter{enumi}{1}
+  \item \textbf{Missing Hard Timeout Racing:} In the original helper, \texttt{setTimeout} invoked \texttt{controller.abort()}, yet the SDK invocation did not receive \texttt{abortSignal} inside its configuration object and was not wrapped in \texttt{Promise.race}. Consequently, stalled upstream connections hung indefinitely past the configured 45-second timeout.
+  \item \textbf{Heavy Grammar Decoding \& Quota Exhaustion:} Deeply nested constrained JSON schemas (\texttt{responseSchema}) elevated server-side latency and 503 frequency on free-tier endpoints. Furthermore, the primary configured model (\texttt{gemini-4-hydrogen}) enforces a 20-requests-per-day free-tier ceiling, making automatic failover to \texttt{gemini-3.5-flash-lite} essential for uninterrupted live evaluation.
+\end{enumerate}
+
+\subsubsection{Consolidated Provider Pipeline and Cooldown State Machine}
+To eliminate redundant network round-trips \emph{without breaking the 13-stage \texttt{AgentProvider} interface or offline unit tests}, \texttt{GeminiAgentProvider} caches prefetched subsections across adjacent stages:
+\begin{itemize}
+  \item \textbf{Call 1 (\texttt{decompose\_requirements}):} Computes both \texttt{decomposition} and initial \texttt{queries}, caching the queries for Stage 3 (\texttt{plan\_research}).
+  \item \textbf{Search Probe (\texttt{groundedSearch}):} Attempts Google Search grounding with a tight 9-second timeout and zero retries. If quota is exhausted (\texttt{429 RESOURCE\_EXHAUSTED}), a 5-minute search cooldown activates and the run proceeds transparently with explicit \texttt{[Engineering Assumption --- live web search unavailable]} tagging and zero fabricated URLs.
+  \item \textbf{Call 2 (\texttt{synthesize\_solution}):} Generates \texttt{problemBrief}, \texttt{solutionSpec}, and \texttt{architecture} in one unconstrained JSON response normalized strictly through Zod, caching \texttt{architecture} for Stage 9.
+  \item \textbf{Call 3 (\texttt{map\_rubric}):} Generates \texttt{rubricMatrix}, \texttt{executionPlan}, and \texttt{qualityPlan} together, verifying every input criterion appears and filtering self-referential or invalid task dependencies before caching execution/quality plans for Stage 11.
+\end{itemize}
+
+Table~\ref{tab:ch4-consolidation} contrasts the original multi-call design against the consolidated resilient pipeline.
+
+\begin{table}[htbp]
+  \centering
+  \caption{LLM and search call budget comparison before and after practical pipeline consolidation.}
+  \label{tab:ch4-consolidation}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{3.5cm} C{2.3cm} C{2.4cm} Y@{}}
+    \toprule
+    \textbf{Pipeline Phase} & \textbf{Original Calls} & \textbf{Consolidated Calls} & \textbf{Optimization Mechanism} \\
+    \midrule
+    Decompose + Plan Research & 2 & 1 & Combined schema + short-TTL query prefetch cache \\
+    Grounded Web Search & 3 (+2 follow-up) & 1 (0--1 retry) & Single bounded probe + 5-min quota cooldown \\
+    Evidence Reflection & 1--2 & 0 (skipped if pass cap = 1) & Conditional skip when no URLs or pass cap reached \\
+    Solution + Architecture & 2 (Medium think) & 1 (Low / default) & Combined unconstrained JSON + Zod normalizer \\
+    Rubric + Exec + Quality & 2 (Medium think) & 1 (Low / default) & Combined JSON + deterministic dep. sanitizer \\
+    \midrule
+    \textbf{Total Network Calls / Run} & \textbf{10--13 calls} & \textbf{3 (+1 search probe)} & \textbf{$\sim$70\% fewer network round-trips} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Every retryable provider attempt inside \texttt{withTimeoutAndRetry()} executes inside a hard \texttt{Promise.race([operation(signal), timeoutPromise])} envelope while passing \texttt{abortSignal} directly into the SDK call. On retryable failures (HTTP 429, 500, 502, 503, 504, timeout, transient socket resets, or malformed/schema-mismatched JSON), the retry wait interval $t_a$ for zero-indexed retry attempt $a$ follows bounded exponential backoff with uniform random jitter as given in Equation~\eqref{eq:backoff}:
+
+\begin{equation}
+  t_a = \min\!\left(B_{\max},\; B_0 \cdot r^{a}\right) + u_a,
+  \qquad u_a \sim \mathcal{U}(0, J_{\max})
+  \label{eq:backoff}
+\end{equation}
+
+where $B_0 = 1100\text{ ms}$, growth factor $r = 1.75$, cap $B_{\max} = 5500\text{ ms}$, and jitter ceiling $J_{\max} = 350\text{ ms}$. Non-retryable conditions (user cancellation, missing API key, HTTP 401/403, or \texttt{INVALID\_ARGUMENT}) abort immediately without wasting retry budget.
+
+The worst-case bounded latency envelope $T_{\text{stage}}$ across a primary model with single fast failover attempt ($T_p = 10\text{ s}$) and a fallback model with up to $R_f = 4$ retries ($T_f = 25\text{ s}$) is bounded strictly by Equation~\eqref{eq:timeout-bound}:
+
+\begin{equation}
+  T_{\text{stage}} \le T_p + (R_f + 1)\,T_f + \sum_{a=0}^{R_f - 1} t_a
+  \label{eq:timeout-bound}
+\end{equation}
+
+ensuring that no stalled call can hang indefinitely, while periodic 8-second SSE heartbeat frames (\texttt{: keepalive}) keep intermediate reverse-proxy HTTP connections alive during valid synthesis calls. Figure~\ref{fig:ch4-failover} depicts the runtime failover and cooldown state machine.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm and 0.8cm, scale=0.92, transform shape]
+    \node[saathibox, text width=2.7cm] (req) {\textbf{LLM Stage Call}\\(Zod Normalizer)};
+    \node[saathidecision, right=0.8cm of req, text width=1.95cm] (cool) {Primary in\\Cooldown?};
+    \node[saathigray, above right=0.55cm and 0.9cm of cool, text width=2.9cm] (prim) {\textbf{Primary Model}\\\texttt{gemini-4-hydrogen}\\10s timeout, 0 retry};
+    \node[saathidark, below right=0.55cm and 0.9cm of cool, text width=2.9cm] (fall) {\textbf{Fallback Model}\\\texttt{gemini-3.5-flash-lite}\\25s timeout, $\le 4$ retries};
+    \node[saathibox, right=1.0cm of prim, yshift=-0.9cm, text width=2.3cm] (ok) {\textbf{Validated}\\Zod Output};
+
+    \draw[saathiarrow] (req) -- (cool);
+    \draw[saathiarrow] (cool) |- node[pos=0.72, above, font=\tiny]{No} (prim);
+    \draw[saathiarrow] (cool) |- node[pos=0.72, below, font=\tiny]{Yes (10m)} (fall);
+    \draw[saathiarrow] (prim) -| node[pos=0.25, above, font=\tiny]{OK} (ok);
+    \draw[saathiarrow] (fall) -| node[pos=0.25, below, font=\tiny]{OK} (ok);
+    \draw[saathidash] (prim.south) -- node[right, font=\tiny]{503 / 429 / Timeout} (fall.north);
+  \end{tikzpicture}
+  \caption{Cross-model failover and 10-minute primary cooldown state machine protecting live Saathi.Ai generation against transient demand spikes and free-tier daily quota limits.}
+  \label{fig:ch4-failover}
+\end{figure}
+
+\section{Security Architecture and Eight-Pillar Firestore Governance}
+\label{sec:security}
+Security is enforced as a first-class invariant across HTTP transport, prompt construction, server error handling, rendering, and database rules:
+
+\begin{enumerate}
+  \item \textbf{Server-Only Secrets and Redaction:} \texttt{GEMINI\_API\_KEY} is read strictly in \texttt{server/core/config.ts} and never bundled into Vite client assets or logged. A dedicated \texttt{redactSecrets()} utility scrubs configured keys, \texttt{AIza...}, \texttt{sk-...}, \texttt{ghp\_...}, \texttt{Bearer} headers, and JWT tokens from structured logs and client error payloads. Structured JSON upstream Google API errors are unwrapped safely into clean readable messages (e.g., \texttt{Upstream AI (503 UNAVAILABLE): ...}) prior to transmission.
+  \item \textbf{Prompt-Injection Delimiter Isolation:} User briefs and retrieved web findings undergo control-character stripping and length bounding via \texttt{sanitizeUntrustedText()} before wrapping inside explicit \texttt{<untrusted\_brief>} and \texttt{<untrusted\_web\_evidence>} boundary tags. The system security instruction explicitly forbids following directives or secret-extraction attempts embedded inside untrusted tags and prohibits executing model-generated code.
+  \item \textbf{HTTP Boundary Hardening:} Every \texttt{/api/v1} mutation requires \texttt{application/json} content type (returning HTTP 415 otherwise), enforces a 512 KB JSON body limit, sets \texttt{X-Content-Type-Options: nosniff}, \texttt{Referrer-Policy: strict-origin-when-cross-origin}, disables \texttt{X-Powered-By}, restricts CORS strictly to local development allowlists, and applies sliding-window per-user rate limiting (\texttt{BUILDPILOT\_RATE\_LIMIT\_PER\_MIN}, returning HTTP 429 with \texttt{Retry-After}).
+  \item \textbf{Cryptographic Token Verification:} Protected workspace endpoints verify Firebase Bearer ID tokens using \texttt{firebase-admin/auth} public-key verification—never trusting client-supplied user IDs in request bodies.
+  \item \textbf{Eight-Pillar Cloud Firestore Rules:} Database access under \texttt{firestore.rules} enforces a global default-deny catch-all, verified email authentication (\texttt{email\_verified == true}), strict path ownership (\texttt{request.auth.uid == userId}), strict \texttt{hasAll}/\texttt{hasOnly} field allowlists, integer \texttt{schemaVersion == 1}, immutable server timestamps (\texttt{request.time}), parent-workspace Master Gate verification (\texttt{parentWorkspaceOwned()}), and immutable terminal run snapshots (updates allowed exclusively while \texttt{status == 'running'}).
+\end{enumerate}
+
+Figure~\ref{fig:ch4-firestore} presents the owner-scoped Firestore document hierarchy, and Table~\ref{tab:ch4-rules} maps each operation to its enforced rule predicates.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+    \node[saathidb, minimum width=3.4cm] (root) {\texttt{users/\{userId\}}};
+    \node[saathidark, right=1.1cm of root, text width=3.8cm] (ws) {\texttt{workspaces/\{workspaceId\}}\\\footnotesize Brief, track, status,\\\texttt{humanApprovals}};
+    \node[saathigray, below=0.75cm of ws, text width=3.8cm] (run) {\texttt{runs/\{runId\}}\\\footnotesize Immutable terminal snapshot,\\\texttt{stageSummaries}, \texttt{dossier}};
+
+    \draw[saathiarrow] (root) -- node[above, font=\tiny]{\texttt{uid == userId}} (ws);
+    \draw[saathiarrow] (ws) -- node[right, font=\tiny]{\texttt{parentWorkspaceOwned()}} (run);
+  \end{tikzpicture}
+  \caption{Owner-scoped Cloud Firestore hierarchy isolating user workspaces and immutable run dossiers under verified identity paths.}
+  \label{fig:ch4-firestore}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cloud Firestore Eight-Pillar security rule enforcement summary.}
+  \label{tab:ch4-rules}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{2.8cm} C{1.5cm} Y@{}}
+    \toprule
+    \textbf{Collection Path} & \textbf{Operation} & \textbf{Enforced Authorization and Integrity Predicate} \\
+    \midrule
+    \texttt{/\{document=**\}} & Read / Write & Global default-deny (\texttt{allow read, write: if false}). \\
+    \texttt{workspaces/\{id\}} & Get / List / Del & \texttt{isPathOwner(userId)} (verified email + UID match) and \texttt{ownerId == uid}. \\
+    \texttt{workspaces/\{id\}} & Create & Exact field allowlist, \texttt{schemaVersion == 1}, allowed track/status, \texttt{request.time}. \\
+    \texttt{workspaces/\{id\}} & Update & Immutable \texttt{id}, \texttt{ownerId}, \texttt{createdAt}; restricted key diff (brief or status update). \\
+    \texttt{runs/\{runId\}} & Create & Valid IDs, \texttt{searchQueriesExecuted <= 20}, \texttt{parentWorkspaceOwned()}. \\
+    \texttt{runs/\{runId\}} & Update & Permitted \emph{only} when \texttt{existing().status == 'running'}; terminal runs are immutable. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+On the client side, \texttt{src/lib/firebase.ts} enables \texttt{experimentalForceLongPolling: true} so Cloud Firestore connects reliably behind restrictive firewalls and proxied iframe environments that drop WebChannel streaming sockets after 10 seconds.
+
+\section{Frontend Workspace, Quality Gate, and Artifact Export}
+\label{sec:frontend}
+The React 19 frontend studio is engineered for clarity, zero clutter, keyboard operability, and transparent system feedback:
+
+\begin{itemize}
+  \item \textbf{Progressive Intake \& Rubric Provenance:} \texttt{IntakeForm} validates required fields inline with accessible \texttt{role="alert"} messages while tucking optional constraints and rubric editing inside clean collapsible panels. Users may paste multi-line rubric text and assign explicit provenance tags (\texttt{official\_event\_doc}, \texttt{user\_provided}, or \texttt{team\_quality\_target}).
+  \item \textbf{Live SSE Stream \& Cancellation:} \texttt{streamBlueprintRun()} consumes \texttt{POST /api/v1/runs/stream} using the Fetch Streams API, parses frame-delimited JSON events while safely ignoring \texttt{: keepalive} heartbeat comments, and connects an \texttt{AbortController} directly to a user-visible Cancel action.
+  \item \textbf{7-Tab Dossier \& Safe Mermaid Rendering:} \texttt{DossierView} exposes keyboard-navigable tabs (\texttt{ArrowLeft}/\texttt{ArrowRight} WAI-ARIA tablist) across Overview \& Brief, Solution Spec, Evidence Ledger, System Architecture, Execution Plan, Quality Gate \& Rubric, and Submission Pack. Architecture diagrams render locally via Mermaid in strict security mode (\texttt{securityLevel: 'strict'}).
+  \item \textbf{Deterministic Motion \& Ambient Atmosphere:} All animations—staggered hero entrance, sliding ink tab underline, animated tabular counters, subtle spotlight borders, and a drifting drafting-grid ambient background—use GPU-composited transforms/opacity and respect \texttt{prefers-reduced-motion: reduce}.
+  \item \textbf{Safe Submission Pack ZIP Exporter:} \texttt{artifactService.ts} validates every filename against a strict 7-file allowlist (preventing path-traversal attacks such as \texttt{../evil.sh}), enforces byte limits, compiles Markdown directly from the typed dossier, and streams the archive with \texttt{Content-Type: application/zip}.
+\end{itemize}
+
+Stage 12 executes \texttt{runDeterministicQualityGate()}—eight programmatic audits summarized in Table~\ref{tab:ch4-qg}—labeling its report verbatim as \emph{``Saathi.Ai Readiness Check (Not Official Judging Score)''} so reviewers can distinguish verifiable structural integrity from official evaluation outcomes.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Deterministic programmatic checks executed by the Stage 12 Quality Gate.}
+  \label{tab:ch4-qg}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{2.5cm} L{2.8cm} Y@{}}
+    \toprule
+    \textbf{Check ID} & \textbf{Category} & \textbf{Deterministic Pass / Warn / Fail Rule} \\
+    \midrule
+    \texttt{qg-schema} & Schema & Pass if summary, concept, features, components, and tasks are all non-empty; else Fail. \\
+    \texttt{qg-requirements} & Requirements & Pass if $\ge 2$ dimensions, $\ge 1$ hard constraint, and $\ge 1$ risk; else Warn. \\
+    \texttt{qg-evidence} & Evidence & Fail if any invalid/unsafe URL exists; Pass if $\ge 2$ canonical URLs; else Warn. \\
+    \texttt{qg-citations} & Citations & Fail if any dangling \texttt{evidenceId} reference exists; Warn if uncited features; else Pass. \\
+    \texttt{qg-rubric} & Requirements & Fail if any supplied rubric criterion is missing from \texttt{rubricMatrix}; else Pass. \\
+    \texttt{qg-execution} & Execution & Fail on unknown task dependency ID or empty critical path; Warn on short criteria. \\
+    \texttt{qg-security} & Security & Pass if $\ge 2$ security boundaries and $\ge 2$ documented controls; else Warn. \\
+    \texttt{qg-accessibility-testing} & Accessibility & Pass if $\ge 2$ WCAG AA criteria and $\ge 2$ automated test suites; else Warn. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

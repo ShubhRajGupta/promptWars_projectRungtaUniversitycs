@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const DEPRECATED_MODELS = new Set([
   'gemini-1.5-flash',
@@ -111,11 +112,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port,
     geminiApiKey: (env.GEMINI_API_KEY || '').trim(),
     geminiModel,
-    maxInitialSearches: parseBoundedInt(env.BUILDPILOT_MAX_INITIAL_SEARCHES, 3, 1, 5),
-    maxFollowUpSearches: parseBoundedInt(env.BUILDPILOT_MAX_FOLLOWUP_SEARCHES, 2, 0, 3),
-    maxResearchPasses: parseBoundedInt(env.BUILDPILOT_MAX_RESEARCH_PASSES, 2, 1, 2),
-    maxConcurrency: parseBoundedInt(env.BUILDPILOT_MAX_CONCURRENCY, 3, 1, 4),
-    requestTimeoutMs: parseBoundedInt(env.BUILDPILOT_REQUEST_TIMEOUT_MS, 45_000, 5_000, 120_000),
+    maxInitialSearches: parseBoundedInt(env.BUILDPILOT_MAX_INITIAL_SEARCHES, 1, 1, 5),
+    maxFollowUpSearches: parseBoundedInt(env.BUILDPILOT_MAX_FOLLOWUP_SEARCHES, 1, 0, 3),
+    maxResearchPasses: parseBoundedInt(env.BUILDPILOT_MAX_RESEARCH_PASSES, 1, 1, 2),
+    maxConcurrency: parseBoundedInt(env.BUILDPILOT_MAX_CONCURRENCY, 2, 1, 4),
+    requestTimeoutMs: parseBoundedInt(env.BUILDPILOT_REQUEST_TIMEOUT_MS, 25_000, 5_000, 120_000),
     rateLimitPerMin: parseBoundedInt(env.BUILDPILOT_RATE_LIMIT_PER_MIN, 6, 1, 60),
     authRequired,
     submissionFreeze,

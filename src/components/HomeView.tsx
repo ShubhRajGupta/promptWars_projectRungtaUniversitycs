@@ -30,7 +30,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onStartNewIntake, onOpenDemo
           <span className="bp-kinetic-text">evidence-backed execution plan.</span>
         </h1>
         <p className="animate-fade-up stagger-1 text-base text-[#475569] max-w-xl leading-relaxed">
-          Enter your brief, rubric, and team constraints. BuildPilot grounds architecture and
+          Enter your brief, rubric, and team constraints. Saathi.Ai grounds architecture and
           tasks in live documentation and exports a ready-to-submit engineering dossier.
         </p>
 

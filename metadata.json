@@ -1,5 +1,5 @@
 {
-  "name": "BuildPilot",
+  "name": "Saathi.Ai",
   "description": "AI engineering-planning agent that converts a hackathon problem statement, rubric, and team constraints into an evidence-backed engineering dossier, architecture, execution plan, quality gate, and submission pack.",
   "requestFramePermissions": [],
   "majorCapabilities": [

@@ -1,0 +1,293 @@
+% ============================================================================
+% Saathi.Ai — Minor Project Report Preamble (CSVTU / RCET Format Compliant)
+% Compiler: pdfLaTeX (default on Overleaf)
+% Optional XeLaTeX switch for native system Times New Roman is noted below.
+% ============================================================================
+
+\documentclass[12pt,a4paper,oneside]{report}
+
+% --- Encoding & Font Setup (Times New Roman Metric Equivalent) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+% To compile with XeLaTeX using true system Times New Roman instead of newtx:
+%   1) Comment out the next two lines (newtxtext / newtxmath)
+%   2) Uncomment: \usepackage{fontspec} \setmainfont{Times New Roman}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+
+% --- Page Geometry: A4, 1.3in Left, 1.0in Right/Top/Bottom, No Gutter ---
+\usepackage[
+  a4paper,
+  left=1.3in,
+  right=1.0in,
+  top=1.0in,
+  bottom=1.0in,
+  bindingoffset=0in,
+  footskip=0.38in,
+  headheight=15pt,
+  headsep=0.22in
+]{geometry}
+
+% --- Ink & Graphics ---
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{eso-pic}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds}
+
+% --- Clean Thin Black Frame Around Every A4 Page (User Requested) ---
+\AddToShipoutPictureBG{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[line width=0.6pt, draw=black]
+      ([xshift=0.35in,yshift=0.35in]current page.south west)
+      rectangle
+      ([xshift=-0.35in,yshift=-0.35in]current page.north east);
+  \end{tikzpicture}%
+}
+
+% --- Mathematics (Left-Indented, Right-Aligned Parenthesized Numbers) ---
+\usepackage[fleqn]{amsmath}
+\usepackage{amssymb}
+\setlength{\mathindent}{0.5in}
+
+% --- Line Spacing: 1.5 for Body; Single for Abstract, Tables, Quotes, Code ---
+\usepackage{setspace}
+\onehalfspacing
+
+% Enforce single spacing inside footnotes and long block quotations
+\let\oldfootnote\footnote
+\renewcommand{\footnote}[1]{\oldfootnote{\singlespacing #1}}
+
+\usepackage{etoolbox}
+\AtBeginEnvironment{quote}{\singlespacing\small}
+\AtBeginEnvironment{quotation}{\singlespacing\small}
+\AtBeginEnvironment{table}{\singlespacing}
+\AtBeginEnvironment{table*}{\singlespacing}
+\AtBeginEnvironment{longtable}{\singlespacing}
+\AtBeginEnvironment{tabular}{\singlespacing}
+\AtBeginEnvironment{tabularx}{\singlespacing}
+\AtBeginEnvironment{thebibliography}{\singlespacing}
+
+% --- Chapter-Prefixed Arabic Numbering (e.g., 2.1, 4.2, 5.1) ---
+\usepackage{chngcntr}
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\counterwithin{equation}{chapter}
+
+\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\theequation}{\thechapter.\arabic{equation}}
+
+% --- Captions: Table Captions Above, Figure Captions Below ---
+\usepackage[
+  font={small,stretch=1.0},
+  labelfont={bf,color=black},
+  textfont={color=black},
+  labelsep=colon,
+  justification=centering,
+  skip=6pt
+]{caption}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+
+% --- Tables, Lists & Micro-Typography ---
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage{pdflscape}
+\usepackage{pdfpages} % Ready for inserting scanned certificates / full papers
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\parindent}{0.35in}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+
+% --- Headings: 14pt Uppercase Chapters; 14pt Small-Caps Subheadings ---
+\usepackage{titlesec}
+
+% Preserve 4-level numbering (4.1.1.1) matching PDF Table of Contents
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% Chapter heading: 14pt Bold ALL UPPERCASE, Black Ink
+\titleformat{\chapter}[block]
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries\color{black}\centering}
+  {\MakeUppercase{\chaptertitlename\ \thechapter:\ }}
+  {0pt}
+  {\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+
+% Unnumbered chapter headings (Abstract, TOC, Lists, Annexure, Bibliography, Appendix)
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries\color{black}\centering}
+  {}
+  {0pt}
+  {\MakeUppercase}
+\titlespacing*{name=\chapter,numberless}{0pt}{-10pt}{14pt}
+
+% Level 1 subheading (4.1): 14pt Small Caps
+\titleformat{\section}
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries\scshape\color{black}\raggedright}
+  {\thesection\quad}
+  {0pt}
+  {}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+
+% Level 2 subheading (4.1.1): 14pt Small Caps (regular weight for hierarchy)
+\titleformat{\subsection}
+  {\normalfont\fontsize{14}{17}\selectfont\scshape\color{black}\raggedright}
+  {\thesubsection\quad}
+  {0pt}
+  {}
+\titlespacing*{\subsection}{0pt}{11pt}{4pt}
+
+% Level 3 subheading (4.1.1.1): 14pt Small Caps italic/indented cue
+\titleformat{\subsubsection}
+  {\normalfont\fontsize{14}{17}\selectfont\scshape\color{black}\raggedright}
+  {\thesubsubsection\quad}
+  {0pt}
+  {}
+\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+
+% --- Headers & Footers: Clean Black Page Number Centered at Bottom ---
+\usepackage{fancyhdr}
+\pagestyle{plain}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+  \fancyfoot[C]{\normalfont\fontsize{11}{13}\selectfont\thepage}
+}
+
+% --- Code Listings (Monochrome, Single-Spaced, Clean Frame) ---
+\usepackage{listings}
+\lstdefinestyle{saathicode}{
+  basicstyle=\ttfamily\fontsize{8.5}{10.5}\selectfont\color{black},
+  backgroundcolor=\color{gray!5},
+  frame=single,
+  rulecolor=\color{black},
+  framesep=4pt,
+  numbers=left,
+  numberstyle=\tiny\color{black!70},
+  numbersep=7pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  tabsize=2,
+  captionpos=b,
+  keepspaces=true,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+\lstset{style=saathicode}
+
+% --- Custom Table of Contents / Lists Styling ---
+\usepackage{tocloft}
+\renewcommand{\contentsname}{Table of Contents}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\listfigurename}{List of Figures}
+\renewcommand{\cfttoctitlefont}{\hfil\normalfont\fontsize{14}{17}\selectfont\bfseries\MakeUppercase}
+\renewcommand{\cftaftertoctitle}{\hfil}
+\renewcommand{\cftlottitlefont}{\hfil\normalfont\fontsize{14}{17}\selectfont\bfseries\MakeUppercase}
+\renewcommand{\cftafterlottitle}{\hfil}
+\renewcommand{\cftloftitlefont}{\hfil\normalfont\fontsize{14}{17}\selectfont\bfseries\MakeUppercase}
+\renewcommand{\cftafterloftitle}{\hfil}
+\setlength{\cftbeforetoctitleskip}{-10pt}
+\setlength{\cftbeforelottitleskip}{-10pt}
+\setlength{\cftbeforeloftitleskip}{-10pt}
+\setlength{\cftaftertoctitleskip}{12pt}
+\setlength{\cftafterlottitleskip}{12pt}
+\setlength{\cftafterloftitleskip}{12pt}
+\setlength{\cftchapnumwidth}{1.8em}
+\setlength{\cftsecindent}{1.8em}
+\setlength{\cftsubsecindent}{3.8em}
+\setlength{\cftsubsubsecindent}{6.2em}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftbeforesecskip}{1pt}
+\setlength{\cftbeforesubsecskip}{0.5pt}
+\setlength{\cftbeforesubsubsecskip}{0.5pt}
+\renewcommand{\cftfigpresnum}{Figure\ }
+\renewcommand{\cfttabpresnum}{Table\ }
+\setlength{\cftfignumwidth}{5.2em}
+\setlength{\cfttabnumwidth}{4.6em}
+
+% --- TikZ Monochrome Academic Diagram Styles ---
+\tikzset{
+  saathibox/.style={
+    rectangle,
+    draw=black,
+    line width=0.6pt,
+    fill=white,
+    rounded corners=1.5pt,
+    align=center,
+    font=\footnotesize\selectfont,
+    inner sep=5pt,
+    minimum height=0.85cm
+  },
+  saathigray/.style={
+    saathibox,
+    fill=gray!12
+  },
+  saathidark/.style={
+    saathibox,
+    fill=gray!24,
+    font=\footnotesize\bfseries\selectfont
+  },
+  saathidecision/.style={
+    diamond,
+    draw=black,
+    line width=0.6pt,
+    fill=gray!8,
+    aspect=2.1,
+    align=center,
+    font=\scriptsize\selectfont,
+    inner sep=2pt
+  },
+  saathidb/.style={
+    cylinder,
+    draw=black,
+    line width=0.6pt,
+    fill=gray!10,
+    shape border rotate=90,
+    aspect=0.25,
+    align=center,
+    font=\footnotesize\selectfont,
+    inner sep=4pt,
+    minimum width=2.2cm,
+    minimum height=0.95cm
+  },
+  saathiarrow/.style={
+    -{Latex[length=2.2mm,width=1.6mm]},
+    line width=0.6pt,
+    draw=black
+  },
+  saathidash/.style={
+    -{Latex[length=2.2mm,width=1.6mm]},
+    line width=0.55pt,
+    dashed,
+    draw=black
+  }
+}
+
+% --- Keep Hyperlinks Invisible (Strict Black Ink Print Policy) ---
+\usepackage[hidelinks,pdfauthor={Saathi.Ai Project Team},pdftitle={Saathi.Ai Minor Project Report}]{hyperref}
+\urlstyle{same}
+
+% --- Ensure Strictly Black Text Throughout ---
+\color{black}
+\raggedbottom

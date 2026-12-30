@@ -41,7 +41,7 @@ export const DEMO_WORKSPACE: WorkspaceRecord = {
   brief: DEMO_BRIEF,
   latestRunId: 'demo-run-001',
   latestSummary:
-    'Fixture dossier illustrating all 8 BuildPilot outputs for a 48-hour Rural Clinic Discharge Follow-Up Agent.',
+    'Fixture dossier illustrating all 8 Saathi.Ai outputs for a 48-hour Rural Clinic Discharge Follow-Up Agent.',
   createdAt: '2026-12-09T08:00:00.000Z',
   updatedAt: '2026-12-09T08:00:00.000Z',
   isDemo: true,

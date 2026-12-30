@@ -124,8 +124,25 @@ export function createFirebaseTokenVerifier(config: AppConfig): TokenVerifier {
 }
 
 export function extractSafeErrorMessage(error: unknown, secrets: string[] = []): string {
-  if (error instanceof Error) {
-    return redactSecrets(error.message, secrets).slice(0, 320);
+  const raw = error instanceof Error ? error.message : String(error);
+  const redacted = redactSecrets(raw, secrets).trim();
+
+  // Unwrap structured Google API error payloads (e.g. {"error":{"code":503,"message":"..."}})
+  if (redacted.startsWith('{') && redacted.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(redacted) as {
+        error?: { code?: number | string; status?: string; message?: string };
+      };
+      const apiErr = parsed?.error;
+      if (apiErr?.message) {
+        const prefix = [apiErr.code, apiErr.status].filter(Boolean).join(' ');
+        const cleanMsg = prefix ? `Upstream AI (${prefix}): ${apiErr.message}` : apiErr.message;
+        return redactSecrets(cleanMsg, secrets).slice(0, 320);
+      }
+    } catch {
+      // Keep raw redacted string below
+    }
   }
-  return redactSecrets(String(error), secrets).slice(0, 320);
+
+  return redacted.slice(0, 320);
 }

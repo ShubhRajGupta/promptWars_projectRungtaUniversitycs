@@ -67,6 +67,11 @@ export function registerStreamAndExportRoutes(
     });
 
     const workspaceId = parsed.data.workspaceId || `ws-live-${crypto.randomUUID().slice(0, 8)}`;
+    const keepaliveTimer = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(': keepalive\n\n');
+      }
+    }, 8_000);
 
     try {
       await runBuildPilotWorkflow({
@@ -102,6 +107,7 @@ export function registerStreamAndExportRoutes(
         });
       }
     } finally {
+      clearInterval(keepaliveTimer);
       if (!res.writableEnded) {
         res.end();
       }

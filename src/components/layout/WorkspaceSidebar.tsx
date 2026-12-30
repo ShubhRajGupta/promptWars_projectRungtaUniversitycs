@@ -65,7 +65,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           onClick={onGoHome}
           className="text-sm font-bold tracking-tight text-[#0F172A] whitespace-nowrap"
         >
-          BuildPilot
+          Saathi.Ai
         </button>
         <button
           type="button"

@@ -1,0 +1,84 @@
+% ============================================================================
+% Chapter 1: Introduction (Target: ~4 pages)
+% ============================================================================
+
+\chapter{Introduction}
+
+\section{Background and Context}
+Modern software development increasingly relies on rapid, time-boxed engineering cycles such as national hackathons, academic capstone sprints, internal innovation challenges, and early-stage product discovery workshops. In these environments, small teams of one to six engineers typically receive a concise, open-ended problem statement, a set of explicit or implied technical evaluation criteria, target deployment constraints, and a strict completion window ranging between 24 and 72 hours. Within that brief interval, builders must simultaneously interpret domain requirements, verify library compatibility and security guidance against live documentation, select an appropriate system architecture, decompose work into dependency-ordered engineering tasks, define testable quality acceptance criteria, and prepare auditable submission documentation.
+
+Over the past three years, Large Language Models (LLMs) have entered engineering workflows as conversational assistants capable of drafting prose, summarizing web pages, and generating boilerplate code. Yet experience across competitive software engineering demonstrates that \emph{unstructured conversational prompting} does not constitute reliable engineering planning. A single-turn or multi-turn chat interface offers no guarantee that user constraints are validated prior to generation, that retrieved documentation links are canonical and safe, that architectural decisions trace cleanly to supporting sources, that every evaluation rubric parameter is addressed, or that the upstream API pipeline survives transient cloud capacity spikes without losing user progress.
+
+\textbf{Saathi.Ai} (\emph{From Problem Statement to Evidence-Backed Execution Plan}) addresses this gap by reframing software project planning as an \textbf{explicit, typed, bounded 13-stage agent state graph} rather than an open-ended chatbot. Conceived as a single-container modular monolith built with React 19, Vite, Tailwind CSS v4, Express 5, TypeScript, Zod, Firebase Authentication, Cloud Firestore, and the official \texttt{@google/genai} SDK, Saathi.Ai accepts a structured project brief, rubric definition, and team constraints and transforms them into an auditable engineering dossier containing eight interconnected outputs ready for immediate implementation and examiner inspection.
+
+\section{Motivation}
+The motivation for building Saathi.Ai stems from four concrete failure modes observed repeatedly among student project teams and hackathon participants:
+
+\begin{enumerate}
+  \item \textbf{Fragmentation of Engineering Artifacts:} Research links reside in browser tabs, design decisions remain buried in chat histories, task backlogs sit in disconnected spreadsheets, and README narratives are hastily written minutes before submission deadlines. This fragmentation introduces contradictions between what a team claims to build and what is actually implemented and tested.
+  \item \textbf{Unverified Citations and Hallucinated Authority:} Generic language models frequently invent plausible-looking URLs, deprecated cloud SDK patterns, or fabricated benchmark claims. Equally problematic, many ``AI grading'' tools fabricate numerical scores disguised as official evaluation predictions.
+  \item \textbf{Brittle Multi-Call Inference Pipelines:} Naive agent prototypes issue dozens of sequential LLM requests per user submission without strict timeout enforcement, abort propagation, retry backoff, or fallback model routing. On shared or free-tier cloud endpoints, a single transient HTTP 503 (\texttt{UNAVAILABLE}) or HTTP 429 (\texttt{RESOURCE\_EXHAUSTED}) response collapses the entire workflow.
+  \item \textbf{Absence of Deterministic Verification Gates:} Relying exclusively on a probabilistic model to verify the completeness of its own output allows dangling evidence references, omitted rubric criteria, and circular task dependencies to pass undetected into the final submission package.
+\end{enumerate}
+
+Saathi.Ai directly counters each of these failure modes through strict schema contracts, canonical HTTPS evidence normalization, resilient cross-model failover, transparent assumption labeling, and deterministic programmatic verification executed after synthesis.
+
+\section{Overview of Saathi.Ai}
+At a high level, Saathi.Ai separates concerns cleanly across four architectural boundaries: a semantic, keyboard-accessible React 19 frontend studio; a hardened Express 5 REST and Server-Sent Events (SSE) API boundary; a bounded 13-stage agent orchestration engine with swappable live and deterministic offline providers; and an owner-scoped Cloud Firestore persistence layer protected by Eight-Pillar security rules. Figure~\ref{fig:ch1-concept} summarizes the end-to-end value transformation from raw project input to verified submission archive.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[node distance=0.55cm and 0.65cm]
+    \node[saathibox, text width=2.7cm] (in) {\textbf{Structured Intake}\\Problem brief,\\rubric \& team limits};
+    \node[saathigray, right=of in, text width=3.1cm] (agent) {\textbf{Saathi.Ai Agent}\\13-stage bounded\\orchestrator + Zod};
+    \node[saathibox, right=of agent, text width=2.8cm] (gate) {\textbf{Quality Gate}\\Deterministic checks\\(non-LLM scoring)};
+    \node[saathidark, right=of gate, text width=2.7cm] (out) {\textbf{Submission Pack}\\8 dossier outputs\\\& 7-file ZIP};
+
+    \node[saathibox, below=0.8cm of agent, text width=3.1cm] (ground) {\textbf{Live Grounding}\\Google Search +\\canonical URL filter};
+    \node[saathibox, below=0.8cm of gate, text width=2.8cm] (store) {\textbf{Persistence}\\Owner-scoped\\Cloud Firestore};
+
+    \draw[saathiarrow] (in) -- (agent);
+    \draw[saathiarrow] (agent) -- (gate);
+    \draw[saathiarrow] (gate) -- (out);
+    \draw[saathiarrow] (ground) -- (agent);
+    \draw[saathiarrow] (agent) -- (ground);
+    \draw[saathidash] (gate) |- (store);
+    \draw[saathidash] (out) |- (store);
+  \end{tikzpicture}
+  \caption{High-level conceptual pipeline of Saathi.Ai from structured brief intake to deterministic quality gating and exportable submission archive.}
+  \label{fig:ch1-concept}
+\end{figure}
+
+Every completed run produces eight synchronized engineering deliverables: (1) a \textbf{Problem Brief}, (2) a \textbf{Solution Specification} featuring comparative solution alternatives with human approval toggles, (3) an auditable \textbf{Evidence Ledger}, (4) a \textbf{System Architecture} with Architecture Decision Records (ADRs) and interactive Mermaid diagrams, (5) a dependency-validated \textbf{Execution Plan} with CSV export, (6) a \textbf{Quality Plan} incorporating offline tests, security controls, WCAG 2.2 AA criteria, and an offline Submission Hygiene Checker, (7) a \textbf{Judging-Rubric Traceability Matrix}, and (8) a downloadable \textbf{7-file Submission Pack ZIP} containing \texttt{README.md}, \texttt{SOLUTION.md}, \texttt{ARCHITECTURE.md}, \texttt{EXECUTION\_PLAN.md}, \texttt{TEST\_PLAN.md}, \texttt{SECURITY.md}, and \texttt{DEMO\_SCRIPT.md}.
+
+\section{Objectives}
+The primary engineering objectives established for the Saathi.Ai minor project are stated as follows:
+
+\begin{enumerate}
+  \item To design and implement a typed, deterministic 13-stage agent state graph that transforms unstructured problem statements and evaluation rubrics into schema-validated engineering plans without exposing open-ended chat loops.
+  \item To integrate real-time Google Search grounding via \texttt{@google/genai}, paired with strict HTTPS URL canonicalization, tracking-parameter stripping, source classification, and transparent fallback assumption labeling whenever search quota is unavailable.
+  \item To engineer practical runtime resilience capable of surviving transient cloud inference errors (HTTP 429/503) and stalled sockets through hard \texttt{Promise.race} timeouts, \texttt{AbortSignal} propagation, jittered exponential backoff, consolidated JSON synthesis calls, and automatic failover to Gemini 3.5 Flash Lite.
+  \item To enforce least-privilege security across the full stack, ensuring server-only API keys, Firebase Bearer ID token verification, secret redaction in logs/errors, prompt-injection delimiter wrapping, and owner-scoped Cloud Firestore security rules.
+  \item To implement a deterministic, programmatic Readiness Check and offline static Submission Hygiene Checker that explicitly avoid fabricating official judging scores while identifying dangling citations, missing rubric mappings, or leaked credential patterns.
+  \item To validate all core subsystems—orchestration bounds, schema integrity, cross-user API isolation, static export safety, and keyboard accessibility—using a fully offline automated test suite executable without paid API credentials.
+\end{enumerate}
+
+\section{Scope and Boundaries}
+To maintain realistic delivery discipline and honest technical reporting, the scope of Saathi.Ai is explicitly bounded:
+
+\begin{itemize}
+  \item \textbf{In Scope:} Single-container TypeScript web application serving the React 19 studio and versioned \texttt{/api/v1/*} endpoints; live Gemini 4 Hydrogen inference with automatic Gemini 3.5 Flash Lite failover; bounded parallel research and URL normalization; SSE live progress timeline with keepalive frames and user cancellation; clearly labeled static Demo Workspace mode for credential-free inspection; owner-scoped Firebase Auth and Cloud Firestore persistence; deterministic quality gating; CSV backlog export; and validated 7-file Markdown ZIP generation.
+  \item \textbf{Out of Scope:} Automated execution of model-generated source code inside user environments; direct automated OAuth cloning of external GitHub repositories (the built-in hygiene checker inspects pasted text safely offline); multi-tenant enterprise billing and role hierarchies; horizontal multi-instance Redis rate-limiter synchronization; and official judge score prediction.
+\end{itemize}
+
+\section{Organization of the Report}
+The remainder of this report is organized systematically across five core chapters followed by formal end matter, adhering strictly to the CSVTU and Rungta College of Engineering \& Technology minor project formatting instructions:
+
+\begin{itemize}
+  \item \textbf{Chapter 2 (Literature Review)} surveys contemporary research and industry standards across LLM agent architectures, retrieval-augmented grounding, structured JSON decoding, AI security defenses, automated software verification, and web accessibility, identifying the concrete research gap addressed by Saathi.Ai.
+  \item \textbf{Chapter 3 (Problem Identification)} formalizes stakeholder pain points, chatbot failure modes, the project problem statement, functional and non-functional requirements, and operating constraints.
+  \item \textbf{Chapter 4 (Methodology)} presents the detailed technical design across four nested subsections covering modular monolith architecture (\ref{sec:arch}), bounded 13-stage agent orchestration and resilience mathematics (\ref{sec:agent}), security and Eight-Pillar Firestore governance (\ref{sec:security}), and frontend accessibility, quality gating, and export engineering (\ref{sec:frontend}).
+  \item \textbf{Chapter 5 (Results)} reports verified offline test suite outcomes, live SSE reliability optimization metrics before and after request consolidation, deterministic quality gate validation, and security/accessibility verification findings.
+  \item \textbf{Chapter 6 (Conclusion)} summarizes the engineering contributions, discloses honest operational limitations, and outlines prioritized future enhancements.
+  \item \textbf{End Matter} provides the \textbf{Annexure} (placeholder section for Certificates of Publications), numbered \textbf{Bibliography}, and \textbf{Appendix} containing curated source listings, environment datasheets, and API contract reference tables.
+\end{itemize}

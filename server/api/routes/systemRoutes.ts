@@ -27,7 +27,7 @@ export function registerSystemRoutes(
   const handleHealth = (_req: Request, res: Response) => {
     res.status(200).json({
       status: 'ok',
-      service: 'buildpilot',
+      service: 'saathi-ai',
       timestamp: new Date().toISOString(),
     });
   };
@@ -38,7 +38,7 @@ export function registerSystemRoutes(
     const providerStatus = validateProviderReady(config);
     res.status(200).json({
       status: 'ready',
-      service: 'buildpilot',
+      service: 'saathi-ai',
       schemaVersion: SCHEMA_VERSION,
       liveProviderReady: provider.isDemoOrFake || providerStatus.ok,
       demoModeAvailable: true,

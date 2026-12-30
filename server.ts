@@ -34,7 +34,7 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(config.port, '0.0.0.0', () => {
-    logStructured('info', `BuildPilot server listening on port ${config.port} (${config.appEnv})`, {
+    logStructured('info', `Saathi.Ai server listening on port ${config.port} (${config.appEnv})`, {
       statusCode: 200,
     });
   });

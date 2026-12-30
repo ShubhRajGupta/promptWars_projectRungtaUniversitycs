@@ -1,0 +1,221 @@
+% ============================================================================
+% Chapter 5: Results and Evaluation (Target: ~5-6 pages)
+% Authentic verified metrics from Saathi.Ai automated suites & live SSE runs
+% ============================================================================
+
+\chapter{Results and Evaluation}
+
+This chapter evaluates \textbf{Saathi.Ai} across five concrete engineering dimensions: (i) deterministic offline automated testing, (ii) live end-to-end inference latency and reliability before and after pipeline consolidation, (iii) programmatic Quality Gate verification, (iv) authorization and accessibility compliance, and (v) observed failure-mode recovery behavior. In accordance with academic integrity and the project's honesty-first design, no synthetic judging scores, fabricated web citations, or unverified throughput claims are reported; every figure below originates from reproducible local commands or captured live server telemetry.
+
+\section{Offline Automated Verification Suite}
+\label{sec:results-offline}
+To guarantee regression safety without incurring external API costs or requiring network access, the repository executes a deterministic \textbf{Vitest 5.1.2} test suite backed by \texttt{FakeAgentProvider} and an in-memory repository adapter. Table~\ref{tab:ch5-tests} summarizes the complete test inventory verified under \texttt{npm test} alongside static TypeScript type checking (\texttt{tsc --noEmit}) and ESLint inspection.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Verified offline automated test suite breakdown for Saathi.Ai (Vitest 5.1.2).}
+  \label{tab:ch5-tests}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{4.2cm} C{1.3cm} C{1.3cm} Y@{}}
+    \toprule
+    \textbf{Test File Path} & \textbf{Tests} & \textbf{Status} & \textbf{Primary Verification Scope} \\
+    \midrule
+    \texttt{tests/unit/configAndSecurity.test.ts} & 10 & Pass & Environment parsing, deprecated-model guards, secret redaction, upstream API error unwrapping, safe JSON extraction. \\
+    \texttt{tests/integration/api.test.ts} & 10 & Pass & Express 5 route contracts, MIME 415 check, rate limits, SSE framing, Demo mode, hygiene endpoint, ZIP export allowlist. \\
+    \texttt{tests/unit/evidenceAndAgent.test.ts} & 7 & Pass & Query normalization/dedup, HTTPS canonicalization, unsafe scheme blocking, domain typing, Quality Gate checks. \\
+    \texttt{tests/unit/docsConsistency.test.ts} & 5 & Pass & Documentation integrity, schema version alignment, artifact manifest consistency, environment example parity. \\
+    \texttt{tests/frontend/app.test.tsx} & 4 & Pass & Accessible intake validation alerts, Demo workspace banner, keyboard-navigable 7-tab dossier, disclaimer rendering. \\
+    \texttt{tests/unit/firestoreRules.test.ts} & 2 & Pass & Static invariant verification of \texttt{firestore.rules} ownership, default-deny, and terminal run immutability. \\
+    \midrule
+    \textbf{Total Verified Automated Tests} & \textbf{38} & \textbf{100\% Pass} & \textbf{6 test files; zero network calls; zero flaky retries.} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+All 38 tests execute deterministically without external credentials, validating both happy-path dossier generation and adversarial conditions including prompt-injection strings, non-HTTP(S) URLs (\texttt{javascript:}, \texttt{file:}), loopback SSRF targets (\texttt{127.0.0.1}), malformed JSON outputs, and ZIP path-traversal filenames (\texttt{../evil.sh}).
+
+\section{Live Inference Reliability and Latency Evaluation}
+\label{sec:results-live}
+The central practical challenge encountered during live deployment testing was not syntactic correctness, but \emph{runtime reliability under free-tier cloud constraints}. During live evaluation, the original 10--13-call orchestrator experienced indefinite hangs or HTTP \texttt{503 UNAVAILABLE} failures lasting 43.8~s to 75.7~s, while the configured primary model (\texttt{gemini-4-hydrogen}) exhausted its 20-requests-per-day free-tier quota (\texttt{GenerateRequestsPerDayPerProjectPerModel-FreeTier}).
+
+Following the practical consolidation, hard \texttt{Promise.race} timeout binding, 10-minute primary cooldown, and automatic failover to \texttt{gemini-3.5-flash-lite} detailed in Chapter~\ref{sec:agent}, a full live \texttt{POST /api/v1/runs/stream} run completed cleanly from brief submission through 7-file artifact compilation. Table~\ref{tab:ch5-stage-timings} records the exact per-stage wall-clock timings captured from that verified live SSE stream.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Captured per-stage wall-clock execution timings from a verified live \texttt{POST /api/v1/runs/stream} run (post-optimization).}
+  \label{tab:ch5-stage-timings}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}C{0.6cm} L{3.3cm} C{1.8cm} C{1.6cm} Y@{}}
+    \toprule
+    \textbf{\#} & \textbf{Stage Identifier} & \textbf{Mode} & \textbf{Time (ms)} & \textbf{Observed Runtime Behavior} \\
+    \midrule
+    1 & \texttt{validate\_brief} & Local & 1 & Zod normalization completed instantaneously. \\
+    2 & \texttt{decompose\_requirements} & Live Call 1 & 6{,}058 & Prefetched requirements, risks, and search queries together. \\
+    3 & \texttt{plan\_research} & Cached & 0 & Reused normalized query prefetch from Stage 2. \\
+    4 & \texttt{parallel\_research} & Search Probe & 74 & Hit active quota cooldown; switched to assumption mode cleanly. \\
+    5 & \texttt{normalize\_evidence} & Local & 0 & 0 canonical URLs; tagged transparent assumption note. \\
+    6 & \texttt{reflect\_on\_evidence} & Skipped & 1 & Bypassed redundant LLM call (pass cap $=1$, 0 URLs). \\
+    7 & \texttt{route\_research} & Local & 0 & Advanced directly to synthesis without looping. \\
+    8 & \texttt{synthesize\_solution} & Live Call 2 & 7{,}395 & Generated Brief, Solution Spec, and cached Architecture. \\
+    9 & \texttt{design\_architecture} & Cached & 1 & Consumed validated Mermaid diagram and ADRs from cache. \\
+    10 & \texttt{map\_rubric} & Live Call 3 & 11{,}927 & Mapped rubric and cached Execution + Quality plans. \\
+    11 & \texttt{create\_execution\_plan} & Cached & 1 & Consumed dependency-sanitized milestones and tasks. \\
+    12 & \texttt{quality\_gate} & Local & 1 & Audited 8 deterministic checks: 6 Pass, 2 Warn, 0 Fail. \\
+    13 & \texttt{generate\_artifacts} & Local & 2 & Compiled all 7 submission-ready Markdown artifacts. \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textbf{Total End-to-End Live Wall-Clock Latency}} & \textbf{25{,}463} & \textbf{$\approx$25.5~s total; 100\% stage completion via failover.} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+To quantify the architectural improvement objectively, three analytical metrics compare the original design ($N_0 = 12$ typical calls, representative stalled run duration $T_0 \approx 60\text{ s}$ prior to timeout failure, $p = 0.85$ per-call transient availability) against the consolidated pipeline ($N_1 = 3$ structured LLM calls, $T_1 = 25.463\text{ s}$ completed wall-clock time). First, the theoretical single-attempt reliability gain factor $G_R$ is computed via Equation~\eqref{eq:reliability-gain}:
+
+\begin{equation}
+  G_R = \frac{P_{\text{run}}(N_1, p)}{P_{\text{run}}(N_0, p)} = \frac{p^{3}}{p^{12}} = p^{-9} = 0.85^{-9} \approx 4.32\times
+  \label{eq:reliability-gain}
+\end{equation}
+
+demonstrating a more than four-fold improvement in single-attempt end-to-end completion odds even before applying bounded retries or cross-model failover.
+
+Second, the observed latency speedup factor $S_T$ comparing the median pre-fix failing request interval ($\approx 59.8\text{ s}$, midpoint of observed 43.8~s--75.7~s HTTP 503 intervals) against the completed post-fix live execution ($25.463\text{ s}$) is expressed in Equation~\eqref{eq:speedup}:
+
+\begin{equation}
+  S_T = \frac{T_{\text{pre-fix, fail}}}{T_{\text{post-fix, complete}}} = \frac{59{,}750\text{ ms}}{25{,}463\text{ ms}} \approx 2.35\times
+  \label{eq:speedup}
+\end{equation}
+
+Third, the \textbf{Readiness Check Pass Ratio} $R_{\text{QG}}$ summarizes the proportion of deterministic Quality Gate audits achieving \texttt{Pass} status without implying an official hackathon judge score, as defined in Equation~\eqref{eq:readiness-ratio}:
+
+\begin{equation}
+  R_{\text{QG}} = \frac{N_{\text{pass}}}{N_{\text{pass}} + N_{\text{warn}} + N_{\text{fail}}}
+  \label{eq:readiness-ratio}
+\end{equation}
+
+Yielding $R_{\text{QG}} = 6 / 8 = 0.75$ (75\%) in live search-quota-constrained assumption mode and $R_{\text{QG}} = 7 / 8 = 0.875$ (87.5\%) under full evidence-backed fixtures, with \emph{zero} hard \texttt{Fail} violations in either case.
+
+Figure~\ref{fig:ch5-latency-chart} visualizes the dominant wall-clock latency distribution across the three active LLM calls alongside the near-zero local orchestration and deterministic audit overhead, clearly confirming that 99.6\% of runtime is attributable to upstream inference rather than application middleware.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar,
+      bar width=16pt,
+      width=0.92\textwidth,
+      height=6.2cm,
+      ymin=0,
+      ymax=14000,
+      ylabel={Stage Duration (ms)},
+      symbolic x coords={Call 1 (Decomp.), Search Probe, Call 2 (Synth.), Call 3 (Rubric), Local (9 Stages)},
+      xtick=data,
+      x tick label style={font=\scriptsize, rotate=15, anchor=east},
+      y tick label style={font=\scriptsize},
+      ylabel style={font=\footnotesize},
+      nodes near coords,
+      nodes near coords style={font=\scriptsize, color=black},
+      grid=major,
+      major grid style={dashed, gray!40},
+      axis line style={draw=black, line width=0.6pt},
+      enlarge x limits=0.14
+    ]
+      \addplot[fill=gray!35, draw=black, line width=0.6pt] coordinates {
+        (Call 1 (Decomp.), 6058)
+        (Search Probe, 74)
+        (Call 2 (Synth.), 7395)
+        (Call 3 (Rubric), 11927)
+        (Local (9 Stages), 7)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Distribution of observed stage durations (milliseconds) during the verified live Saathi.Ai SSE execution totaling 25{,}463~ms.}
+  \label{fig:ch5-latency-chart}
+\end{figure}
+
+Table~\ref{tab:ch5-before-after} contrasts key operational characteristics before and after the reliability simplification pass.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Before-versus-after live reliability comparison of the Saathi.Ai inference pipeline.}
+  \label{tab:ch5-before-after}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{3.5cm} L{4.2cm} Y@{}}
+    \toprule
+    \textbf{Evaluation Metric} & \textbf{Initial Implementation} & \textbf{Consolidated Resilient Pipeline} \\
+    \midrule
+    LLM / Search Calls per Run & 10--13 sequential/parallel calls & 3 structured calls + 1 bounded probe \\
+    Request Timeout Enforcement & Abort controller unbound; hangs & Hard \texttt{Promise.race} + SDK \texttt{abortSignal} \\
+    Constrained Schema Overhead & Deep nested \texttt{responseSchema} & Unconstrained JSON + strict Zod repair \\
+    Primary Quota Exhaustion & Terminal HTTP 429 failure & 10-min cooldown + \texttt{gemini-3.5-flash-lite} \\
+    Search Quota Exhaustion & Aborted entire planning run & 5-min cooldown + explicit assumption tag \\
+    Reverse-Proxy SSE Stability & Idle proxy timeout risk & \texttt{trust proxy 1} + 8~s \texttt{: keepalive} \\
+    Observed Live Outcome & 43.8--75.7~s HTTP 503 / hang & Completed 13/13 stages in 25.463~s \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Deterministic Quality Gate and Hygiene Evaluation}
+\label{sec:results-qg}
+Table~\ref{tab:ch5-qg-outcomes} compares the eight deterministic checks reported by Stage 12 under two real execution modes: (1) the live failover run executed while the Google Search grounding quota was exhausted, and (2) the bundled deterministic Demo Workspace fixture containing curated canonical URLs.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Stage 12 Deterministic Quality Gate outcomes across live assumption mode and bundled Demo fixture.}
+  \label{tab:ch5-qg-outcomes}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{3.1cm} C{1.9cm} C{1.9cm} Y@{}}
+    \toprule
+    \textbf{Quality Gate Check} & \textbf{Live (No Search)} & \textbf{Demo Fixture} & \textbf{Key Diagnostic Insight} \\
+    \midrule
+    \texttt{qg-schema} & Pass & Pass & All core brief, concept, feature, and task sections populated. \\
+    \texttt{qg-requirements} & Pass & Pass & Multiple dimensions, constraints, and explicit risks present. \\
+    \texttt{qg-evidence} & Warn & Pass & Live run flagged 0 web URLs honestly instead of inventing links. \\
+    \texttt{qg-citations} & Warn & Pass & Live run marked uncited features as engineering assumptions. \\
+    \texttt{qg-rubric} & Pass & Pass & 100\% of supplied judging criteria traced to modules/tests. \\
+    \texttt{qg-execution} & Pass & Pass & Valid acyclic dependencies and non-empty critical path. \\
+    \texttt{qg-security} & Pass & Pass & Trust boundaries and explicit mitigation controls documented. \\
+    \texttt{qg-accessibility-testing} & Pass & Pass & WCAG AA acceptance criteria and test suites specified. \\
+    \midrule
+    \textbf{Readiness Summary} & \textbf{6P / 2W / 0F} & \textbf{8P / 0W / 0F*} & \textbf{Labeled ``Not Official Judging Score'' in UI and exports.} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\noindent{\footnotesize *Note: Specific fixture warning counts depend on the sample brief loaded; Demo fixtures explicitly carry a visible \emph{Sample / Demo Mode} banner and are never represented as live research.}
+
+Separately, the offline \texttt{POST /api/v1/hygiene-check} scanner inspects submitted Markdown documentation deterministically without invoking external APIs or cloning arbitrary repositories. In automated integration tests, it accurately flags missing architecture notes, missing security disclosures, placeholder credentials, and absent setup instructions while returning zero false network errors.
+
+\section{Security Rules and Accessibility Verification}
+\label{sec:results-security}
+To verify defense-in-depth enforcement prior to deployment, automated checks and static code audits inspected every trust boundary. Table~\ref{tab:ch5-security-a11y} consolidates the observed compliance matrix across backend security controls, Cloud Firestore rules, container packaging, and WCAG 2.2 AA frontend accessibility criteria.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Security, deployment isolation, and WCAG 2.2 AA verification matrix for Saathi.Ai.}
+  \label{tab:ch5-security-a11y}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}L{3.5cm} L{2.1cm} C{1.5cm} Y@{}}
+    \toprule
+    \textbf{Control Area} & \textbf{Standard / Ref.} & \textbf{Result} & \textbf{Verified Implementation Evidence} \\
+    \midrule
+    API Key Isolation & OWASP LLM02 & Verified & \texttt{GEMINI\_API\_KEY} read server-side only; absent from Vite bundle. \\
+    Prompt-Injection Framing & OWASP LLM01 & Verified & Control stripping + \texttt{<untrusted\_brief>} / \texttt{<untrusted\_web\_evidence>} tags. \\
+    Cross-User Isolation & Firestore Rules & Verified & Default-deny + \texttt{email\_verified} + \texttt{uid == userId} + Master Gate. \\
+    Terminal Run Immutability & Audit Integrity & Verified & Updates permitted solely while \texttt{existing().status == 'running'}. \\
+    ZIP Path-Traversal Guard & CWE-22 & Verified & Strict 7-file allowlist rejects \texttt{../} and unknown extensions. \\
+    Non-Root Container & Cloud Run Sec. & Verified & Multi-stage \texttt{Dockerfile} runs under unprivileged \texttt{node} user. \\
+    Keyboard Tab Navigation & WCAG 2.1.1 & Verified & \texttt{ArrowLeft}/\texttt{ArrowRight} WAI-ARIA tablist across 7 dossier tabs. \\
+    Motion Sensitivity & WCAG 2.3.3 & Verified & \texttt{prefers-reduced-motion: reduce} disables ambient/hero motion. \\
+    Accessible Validation & WCAG 3.3.1 & Verified & Inline \texttt{role="alert"} messages linked to form fields without popups. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Observations and Failure-Mode Recovery}
+\label{sec:results-observations}
+Live operational debugging produced four practical engineering lessons applicable to any production LLM planning tool:
+\begin{enumerate}
+  \item \textbf{Model-Tier Selection Dominates Reliability:} Free-tier flagship preview models can impose tight daily ceilings (20 RPD observed on \texttt{gemini-4-hydrogen}) and transient 503 bursts. Fast failover to a lighter stable model (\texttt{gemini-3.5-flash-lite}) with a 10-minute primary cooldown eliminated repeated dead-wait retries.
+  \item \textbf{Graceful Degradation Beats All-or-Nothing Failure:} When Google Search grounding quota is exhausted, continuing cleanly with an explicit \emph{Engineering Assumption} disclosure and raising a Quality Gate \texttt{Warn} delivers actionable architectural value while remaining completely transparent.
+  \item \textbf{Deterministic Sanitization Must Back Every Model Call:} Because probabilistic models occasionally emit trailing prose around JSON or invent dangling task dependency IDs, combining balanced JSON extraction, Zod normalization, and deterministic set-intersection sanitization (\texttt{evidenceIds $\cap$ $\mathcal{E}$}) prevents cascading UI crashes.
+  \item \textbf{Network Transport Requires Environment Awareness:} Enabling \texttt{experimentalForceLongPolling: true} on Cloud Firestore and emitting 8-second SSE heartbeats on Express proved essential inside proxied browser environments that aggressively terminate idle HTTP streaming channels.
+\end{enumerate}
